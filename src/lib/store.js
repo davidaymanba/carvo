@@ -64,7 +64,10 @@ const bumpStep = (n) => set((s) => ({ ...s, step: Math.max(s.step, n) }));
 // ---------- timers (all cancellable on reset) ----------
 const timers = new Map();
 let tid = 0;
+// Demo pace: 1 = original speed, higher = slower (gives time to narrate to the client).
+export const DEMO_SLOWDOWN = 1.8;
 export function later(ms, fn, tag = 'flow') {
+  ms *= DEMO_SLOWDOWN;
   const id = ++tid;
   const at = Date.now() + ms;
   const h = setTimeout(() => { timers.delete(id); fn(); }, ms);
