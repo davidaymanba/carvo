@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Play, Pause, SkipForward, RotateCcw, Square, Smartphone, Store, Radio, Check, LayoutDashboard, MonitorPlay, Hand } from 'lucide-react';
+import { Play, Pause, SkipForward, RotateCcw, Square, Smartphone, Store, Radio, Check, LayoutDashboard, MonitorPlay, Hand, Coins } from 'lucide-react';
 import { useStore, setView, setLang } from './lib/store';
 import { BEATS, STEPS, storyPlay, storyPause, storyNext, storyStop, demoReset } from './lib/story';
 import { tx } from './lib/data';
@@ -8,6 +8,8 @@ import { Logo, LogoMark, Phone } from './ui/kit';
 import CustomerApp from './customer/CustomerApp';
 import WorkshopApp from './workshop/WorkshopApp';
 import AdminDashboard from './admin/AdminDashboard';
+import RevenueView from './admin/RevenueView';
+import MobileApp from './MobileApp';
 
 function useWin() {
   const [w, setW] = useState({ w: window.innerWidth, h: window.innerHeight });
@@ -18,11 +20,14 @@ function useWin() {
 export default function App() {
   const s = useStore();
   const rtl = s.lang === 'ar';
+  const { w } = useWin();
   useEffect(() => { document.documentElement.dir = rtl ? 'rtl' : 'ltr'; document.documentElement.lang = s.lang; }, [rtl, s.lang]);
+  const forced = new URLSearchParams(window.location.search).get('app');
+  if (forced === 'customer' || forced === 'workshop' || (!forced && w < 760)) return <MobileApp initial={forced === 'workshop' ? 'workshop' : 'customer'} />;
   return (
     <div dir={rtl ? 'rtl' : 'ltr'} className="h-screen flex flex-col overflow-hidden stage-bg text-white">
       <TopBar />
-      {s.view === 'live' ? <Stage /> : <AdminDashboard />}
+      {s.view === 'live' ? <Stage /> : s.view === 'revenue' ? <RevenueView /> : <AdminDashboard />}
       {s.view === 'live' && <Journey />}
     </div>
   );
@@ -41,7 +46,7 @@ function TopBar() {
       </div>
       <div className="flex-1 flex justify-center">
         <div className="relative flex bg-white/[.06] ring-1 ring-white/10 rounded-xl p-1">
-          {[['live', t('عرض مباشر', 'Live demo'), MonitorPlay], ['admin', t('لوحة الإدارة', 'Admin dashboard'), LayoutDashboard]].map(([id, l, I]) => (
+          {[['live', t('عرض مباشر', 'Live demo'), MonitorPlay], ['admin', t('لوحة الإدارة', 'Admin dashboard'), LayoutDashboard], ['revenue', t('نموذج الربح', 'Business model'), Coins]].map(([id, l, I]) => (
             <button key={id} onClick={() => setView(id)} className={`relative h-9 px-4 rounded-lg text-[13px] font-bold flex items-center gap-2 transition ${s.view === id ? 'text-ink' : 'text-white/60 hover:text-white'}`}>
               {s.view === id && <motion.span layoutId="viewtab" className="absolute inset-0 bg-white rounded-lg" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
               <I size={15} className="relative" /><span className="relative">{l}</span>
