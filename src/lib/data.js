@@ -115,7 +115,7 @@ export const WORKSHOPS = {
     ar: 'ورشة النور لقطع الغيار', en: 'Al Noor Spare Parts',
     addr: { ar: 'المنطقة الصناعية، شارع 24', en: 'Industrial Area, Street 24' },
     hours: { ar: 'السبت – الخميس · 7:00 ص – 9:00 م', en: 'Sat – Thu · 7:00 AM – 9:00 PM' },
-    phone: '+974 4460 2481',
+    phone: '+974 4460 2481', cr: '000000', // placeholder CR for the demo
   },
   gulf: { ar: 'تشليح الخليج', en: 'Gulf Scrapyard', addr: { ar: 'المنطقة الصناعية، شارع 41', en: 'Industrial Area, St 41' } },
   wakra: { ar: 'تشليح الوكرة الحديث', en: 'Al Wakra Modern', addr: { ar: 'الوكرة، المنطقة الحرفية', en: 'Al Wakra Crafts Area' } },
@@ -129,6 +129,9 @@ export const COMPETITOR_OFFERS = [
   { id: 'O-1268', price: 300, rating: 4.3, reviews: 64, type: 'refurb', condition: 'excellent', warranty: 30, ws: 'sailiya', delay: 8600, note: { ar: 'مجدد بالكامل مع ضمان شهر', en: 'Fully refurbished with 1-month warranty' } },
 ];
 export const MY_OFFER_META = { id: 'O-1265', rating: 4.8, reviews: 173, ws: 'noor' };
+
+// Demo placeholders — replace with CARVO's real commercial registration.
+export const CARVO_INFO = { cr: '000000', ar: 'منصة CARVO', en: 'CARVO platform' };
 
 export const PICKUP_CODE = '4827';
 export const OTP_CODE = '7391';

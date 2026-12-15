@@ -23,17 +23,21 @@ export const initialState = (keep = {}) => ({
     pay: 'idle', revealed: false,
     rejectOpen: false, rejectReason: null,
     rating: 0, ratingSent: false,
+    complaintOpen: false, complaintReason: null, complaintText: '', complaintFlag: false,
   },
   request: null,
   offers: [],
   ws: {
     tab: 'new', lang: 'ar', banner: true, paused: false, notifOn: false,
     openReq: null, seen: true,
-    form: { price: '', type: 'oem_used', condition: 'excellent', warranty: 14, notes: '', notesFlag: false, photos: 3 },
+    form: { price: '', type: 'oem_used', condition: 'excellent', warranty: 14, notes: '', notesFlag: false, photos: 3, partNo: '' },
     sentFor: {},
     pin: '', attempts: 0, locked: false, pinErrKey: 0,
     deal: null, newRating: false, successOpen: false,
+    sheet: null, cancelReason: null, skewH: 0,
   },
+  complaints: [],
+  cancellations: [],
   notifs: { customer: null, workshop: null },
   pulse: { customer: 0, workshop: 0 },
   flow: { to: null, key: 0 },
@@ -179,7 +183,7 @@ function requestIdFor(n) { return `P-${125 + n}`; }
 
 export function sendRequest() {
   const s = get();
-  if (s.request && s.request.status !== 'refunded') return;
+  if (s.request && !['refunded', 'cancelled'].includes(s.request.status)) return;
   const round = s.request ? s.request.round + 1 : 0;
   const id = requestIdFor(round);
   const label = requestLabel(s, 'ar');
@@ -189,7 +193,7 @@ export function sendRequest() {
     request: { id, round, status: 'pending', createdAt: Date.now(), car: { ar: label.car, en: labelEn.car }, part: { ar: label.part, en: labelEn.part }, answers: st.cust.answers, photos: Math.max(st.cust.photos, 1) },
     offers: [],
     cust: { ...st.cust, screen: 'offers', sort: 'newest', detailId: null, selectedId: null, pay: 'idle', revealed: false, rejectOpen: false, rejectReason: null, rating: 0, ratingSent: false },
-    ws: { ...st.ws, seen: false, deal: null, pin: '', attempts: 0, locked: false, successOpen: false, newRating: false, openReq: null, form: { ...st.ws.form, price: '', notes: '', notesFlag: false } },
+    ws: { ...st.ws, seen: false, deal: null, pin: '', attempts: 0, locked: false, successOpen: false, newRating: false, openReq: null, sheet: null, cancelReason: null, skewH: 0, form: { ...st.ws.form, price: '', notes: '', notesFlag: false, partNo: '' } },
   }));
   set({ step: 1 });
   notify('workshop', {
@@ -234,7 +238,7 @@ export function reveal() {
   const { rest } = dealAmounts(s, offer);
   setRequest({ status: 'confirmed', confirmedAt: Date.now() });
   setCust({ screen: 'reveal', pay: 'done', revealed: false });
-  setWs({ deal: { reqId: s.request.id, offerId: offer.id, price: offer.price, rest, status: 'confirmed' }, pin: '', attempts: 0, locked: false });
+  setWs({ deal: { reqId: s.request.id, offerId: offer.id, price: offer.price, rest, status: 'confirmed', confirmedAt: Date.now(), pickupReported: false }, pin: '', attempts: 0, locked: false, sheet: null, skewH: 0 });
   bumpStep(5);
   later(1100, () => setCust({ revealed: true }));
   notify('workshop', {
@@ -308,7 +312,7 @@ export function wsSubmitOffer() {
   if (s.request && reqId === s.request.id) {
     const f = s.ws.form;
     addOffer({
-      ...MY_OFFER_META, price, type: f.type, condition: f.condition, warranty: f.warranty, photos: f.photos,
+      ...MY_OFFER_META, price, type: f.type, condition: f.condition, warranty: f.warranty, photos: f.photos, partNo: f.partNo.trim(),
       note: f.notes ? { ar: f.notes, en: f.notes } : { ar: 'القطعة مفحوصة وجاهزة للتسليم فوراً', en: 'Tested and ready for immediate pickup' },
     });
   }
@@ -345,8 +349,8 @@ export function complete() {
   const s = get();
   if (!s.request || s.request.status === 'completed') return;
   setRequest({ status: 'completed', completedAt: Date.now() });
-  setWs((w) => ({ pin: PICKUP_CODE, deal: w.deal ? { ...w.deal, status: 'completed' } : w.deal, successOpen: true }));
-  setCust({ screen: 'receipt', rejectOpen: false });
+  setWs((w) => ({ pin: PICKUP_CODE, deal: w.deal ? { ...w.deal, status: 'completed' } : w.deal, successOpen: true, sheet: null }));
+  setCust({ screen: 'receipt', rejectOpen: false, complaintOpen: false });
   bumpStep(7);
   notify('customer', {
     tone: 'success',
@@ -364,3 +368,102 @@ export function setTier(i, key, val) {
 }
 export function setTimerCfg(key, val) { set((s) => ({ ...s, timersCfg: { ...s.timersCfg, [key]: Number(val) } })); }
 export function realert() { set({ realerted: true }); }
+export function adminConfirmPickup() {
+  const s = get();
+  if (!s.ws.deal?.pickupReported || s.request?.status !== 'confirmed') return;
+  setWs((w) => ({ deal: { ...w.deal, closedByAdmin: true } }));
+  complete();
+  adminToast(tx2(s, `تم تأكيد الاستلام وإغلاق ${s.request.id}`, `Pickup confirmed, ${s.request.id} closed`));
+}
+const tx2 = (s, ar, en) => (s.lang === 'ar' ? ar : en);
+
+// ------------------------------------------------------------------
+// Workshop: cancel deal (Q-16), no-show cancel (Q-17), customer picked up (3.9, Q-18)
+// ------------------------------------------------------------------
+export const WS_CANCEL_REASONS = [
+  { id: 'sold', ar: 'القطعة بيعت أو لم تعد متوفرة', en: 'Part sold or no longer available', ur: 'پرزہ بک گیا یا دستیاب نہیں' },
+  { id: 'defect', ar: 'اكتشفت عيباً في القطعة', en: 'Found a defect in the part', ur: 'پرزے میں خرابی ملی' },
+  { id: 'wrong', ar: 'خطأ في السعر أو بيانات العرض', en: 'Wrong price or offer details', ur: 'قیمت یا تفصیل میں غلطی' },
+  { id: 'other', ar: 'سبب آخر', en: 'Other reason', ur: 'دوسری وجہ' },
+];
+export const wsOpenSheet = (sheet) => setWs({ sheet, cancelReason: null });
+export const wsCloseSheet = () => setWs({ sheet: null });
+export const wsPickCancelReason = (cancelReason) => setWs({ cancelReason });
+export const wsSkip48h = () => setWs((w) => ({ skewH: w.skewH + get().timersCfg.showUpHours }));
+export const noShowReadyAt = (s) => (s.ws.deal?.confirmedAt || 0) + s.timersCfg.showUpHours * 3600000 - s.ws.skewH * 3600000;
+
+function logCancellation(s, by, reason) {
+  set((st) => ({ ...st, cancellations: [{ id: s.request.id, by, reason, at: Date.now() }, ...st.cancellations] }));
+}
+
+export function wsCancelDeal() {
+  const s = get();
+  const reason = WS_CANCEL_REASONS.find((r) => r.id === s.ws.cancelReason);
+  if (!reason || s.ws.deal?.status !== 'confirmed') return;
+  setRequest({ status: 'cancelled', cancelBy: 'workshop', cancelReason: reason });
+  setWs((w) => ({ sheet: null, deal: { ...w.deal, status: 'ws_cancelled', reason } }));
+  setCust({ screen: 'cancelled', rejectOpen: false, complaintOpen: false });
+  logCancellation(s, 'workshop', reason);
+  notify('customer', {
+    tone: 'danger',
+    title: { ar: `ألغت الورشة الصفقة ${s.request.id}`, en: `Workshop cancelled ${s.request.id}` },
+    body: { ar: `السبب: ${reason.ar} — يُرد لك العربون كاملاً`, en: `Reason: ${reason.en} — your deposit is fully refunded` },
+    go: () => custGo('cancelled'),
+  });
+}
+
+export function wsCancelNoShow() {
+  const s = get();
+  if (s.ws.deal?.status !== 'confirmed' || Date.now() < noShowReadyAt(s)) return;
+  const reason = { ar: `لم يحضر العميل خلال ${s.timersCfg.showUpHours} ساعة`, en: `Customer did not show up within ${s.timersCfg.showUpHours}h`, ur: `گاہک ${s.timersCfg.showUpHours} گھنٹے میں نہیں آیا` };
+  setRequest({ status: 'cancelled', cancelBy: 'noshow', cancelReason: reason });
+  setWs((w) => ({ sheet: null, deal: { ...w.deal, status: 'noshow', reason } }));
+  setCust({ screen: 'cancelled', rejectOpen: false, complaintOpen: false });
+  logCancellation(s, 'noshow', reason);
+  notify('customer', {
+    tone: 'danger',
+    title: { ar: `أُلغي حجزك ${s.request.id}`, en: `Reservation ${s.request.id} cancelled` },
+    body: { ar: `ألغت الورشة الحجز لعدم الحضور خلال ${s.timersCfg.showUpHours} ساعة`, en: `The workshop cancelled because you didn't come within ${s.timersCfg.showUpHours}h` },
+    go: () => custGo('cancelled'),
+  });
+}
+
+export function wsReportPickup() {
+  const s = get();
+  if (s.ws.deal?.status !== 'confirmed' || s.ws.deal.pickupReported) return;
+  setWs((w) => ({ sheet: null, deal: { ...w.deal, pickupReported: true, reportedAt: Date.now() } }));
+  notify('customer', {
+    title: { ar: `الورشة أبلغت أنك استلمت القطعة ${s.request.id}`, en: `Workshop reports you picked up ${s.request.id}` },
+    body: { ar: 'إذا لم تستلمها، قدّم شكوى من صفحة الطلب', en: "If you didn't, file a complaint from the request page" },
+    go: () => custGo('reveal'),
+  });
+}
+
+// ------------------------------------------------------------------
+// Customer complaint (3.10) — tied to the request number
+// ------------------------------------------------------------------
+export const COMPLAINT_REASONS = [
+  { id: 'part', ar: 'مشكلة في القطعة', en: 'Problem with the part' },
+  { id: 'workshop', ar: 'مشكلة مع الورشة', en: 'Problem with the workshop' },
+  { id: 'pickup', ar: 'لم أستلم القطعة', en: "I didn't receive the part" },
+  { id: 'payment', ar: 'مشكلة في الدفع أو العربون', en: 'Payment or deposit issue' },
+  { id: 'other', ar: 'أخرى', en: 'Other' },
+];
+export const openComplaint = () => setCust({ complaintOpen: true, complaintReason: null, complaintText: '', complaintFlag: false });
+export const closeComplaint = () => setCust({ complaintOpen: false });
+export const pickComplaintReason = (complaintReason) => setCust({ complaintReason });
+export const setComplaintText = (raw) => { const m = maskContacts(raw); setCust({ complaintText: m.text, complaintFlag: m.flagged }); };
+export function submitComplaint() {
+  const s = get();
+  const reason = COMPLAINT_REASONS.find((r) => r.id === s.cust.complaintReason);
+  if (!reason || !s.request) return;
+  const id = `C-${201 + s.complaints.length}`;
+  set((st) => ({ ...st, complaints: [{ id, reqId: st.request.id, reason, text: st.cust.complaintText, at: Date.now() }, ...st.complaints] }));
+  setCust({ complaintOpen: false });
+  notify('customer', {
+    tone: 'success',
+    title: { ar: `تم تسجيل شكواك ${id}`, en: `Complaint ${id} received` },
+    body: { ar: `مرتبطة بالطلب ${s.request.id} — سيتواصل معك فريق CARVO`, en: `Linked to ${s.request.id} — the CARVO team will contact you` },
+    silent: true, duration: 3200,
+  });
+}

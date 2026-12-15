@@ -3,11 +3,12 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Inbox, Tag, PackageCheck, History, Settings, Bell, BellOff, X, ChevronLeft, ChevronRight, Camera, AlertTriangle,
   Send, Check, Lock, Delete, Clock, Star, Wallet, Globe, Power, Percent, LogOut, Car, Image as ImageIcon,
-  CheckCircle2, XCircle, Info, Banknote, User,
+  CheckCircle2, XCircle, Info, Banknote, User, Ban, UserX, Hash,
 } from 'lucide-react';
 import {
   useStore, setWs, wsSetTab, wsOpenRequest, wsCloseRequest, wsForm, wsSetNotes, wsSubmitOffer, wsSetLang,
-  wsPinPress, wsPinDel, wsUnlock, wsCloseSuccess,
+  wsPinPress, wsPinDel, wsUnlock, wsCloseSuccess, wsOpenSheet, wsCloseSheet, wsPickCancelReason, wsCancelDeal,
+  wsCancelNoShow, wsReportPickup, wsSkip48h, noShowReadyAt, WS_CANCEL_REASONS,
 } from '../lib/store';
 import { PART_TYPES, CONDITIONS, commission, tierIndex, fmt, fmt2, tx, CUSTOMER, QUESTIONS, PARTS } from '../lib/data';
 import { StatusBar, PhoneToast, PartArt, Toggle, Stars, useNow, hms, LogoMark } from '../ui/kit';
@@ -94,6 +95,7 @@ export default function WorkshopApp() {
         ))}
       </div>
       <SuccessOverlay />
+      <WsSheet />
     </div>
   );
 }
@@ -105,7 +107,7 @@ function NewTab() {
   const { s, w, L } = useW();
   if (s.ws.openReq) return <RequestDetail />;
   const r = s.request;
-  const live = r && r.status !== 'refunded' ? r : null;
+  const live = r && !['refunded', 'cancelled'].includes(r.status) ? r : null;
   return (
     <div>
       <Title right={<span className="text-[11px] text-black/45">{w('حسب تخصصك وماركاتك', 'Matched to your specialties & makes', 'آپ کی مہارت اور برانڈز کے مطابق')}</span>}>{w('طلبات جديدة', 'New requests', 'نئی درخواستیں')}</Title>
@@ -224,6 +226,12 @@ function RequestDetail() {
           <Seg label={w('نوع القطعة', 'Part type', 'پرزے کی قسم')} value={f.type} onChange={(v) => wsForm({ type: v })} opts={Object.entries(PART_TYPES).map(([k, v]) => [k, w(v.ar, v.en, v.ur)])} />
           <Seg label={w('الحالة', 'Condition', 'حالت')} value={f.condition} onChange={(v) => wsForm({ condition: v })} opts={Object.entries(CONDITIONS).map(([k, v]) => [k, w(v.ar, v.en, v.ur)])} />
           <Seg label={w('الضمان', 'Warranty', 'وارنٹی')} value={f.warranty} onChange={(v) => wsForm({ warranty: v })} opts={[[0, w('بدون', 'None', 'نہیں')], [7, w('7 أيام', '7 d', '7 دن')], [14, w('14 يوم', '14 d', '14 دن')], [30, w('30 يوم', '30 d', '30 دن')]]} />
+          <div className="mt-3 text-[12px] font-bold">{w('رقم القطعة (اختياري)', 'Part number (optional)', 'پارٹ نمبر (اختیاری)')}</div>
+          <div className="mt-1 relative">
+            <Hash size={14} className="absolute top-1/2 -translate-y-1/2 start-3 text-black/35" />
+            <input dir="ltr" value={f.partNo} onChange={(e) => wsForm({ partNo: e.target.value.slice(0, 30) })} placeholder="81130-XXXXX"
+              className="w-full h-10 rounded-xl bg-[#F6F4F1] ring-1 ring-black/10 focus:ring-2 focus:ring-maroon outline-none ps-8 pe-3 text-[13px] font-[Inter]" />
+          </div>
           <div className="mt-3 flex items-center gap-2">
             {Array.from({ length: f.photos }).map((_, i) => <div key={i} className="w-11 h-11 rounded-lg overflow-hidden"><PartArt kind={art} variant={i + 1} className="w-full h-full" /></div>)}
             <button onClick={() => wsForm({ photos: Math.min(f.photos + 1, 5) })} className="w-11 h-11 rounded-lg border-2 border-dashed border-black/15 grid place-items-center text-black/40"><Camera size={16} /></button>
@@ -273,6 +281,7 @@ function OffersTab() {
     : r.status === 'completed' && s.cust.selectedId === 'O-1265' ? ['completed', w('مكتمل ✓', 'Completed ✓', 'مکمل ✓')]
     : r.status === 'confirmed' && s.cust.selectedId === 'O-1265' ? ['won', w('تم قبول عرضك ✓', 'Accepted ✓', 'قبول ✓')]
     : r.status === 'refunded' ? ['lost', w('ملغى بعد المعاينة', 'Cancelled after inspection', 'منسوخ')]
+    : r.status === 'cancelled' ? ['lost', r.cancelBy === 'noshow' ? w('ملغى لعدم الحضور', 'Cancelled — no-show', 'منسوخ') : w('ألغيت الصفقة', 'You cancelled', 'منسوخ')]
     : (r.status === 'confirmed' || r.status === 'completed') ? ['lost', w('اختار العميل عرضاً آخر', 'Customer chose another offer', 'دوسری پیشکش منتخب')]
     : ['pending', w('بانتظار قرار العميل', 'Awaiting customer', 'گاہک کا انتظار')];
   const pill = { pending: 'bg-warn/15 text-[#9A6410]', won: 'bg-maroon text-white', completed: 'bg-ok/10 text-ok', lost: 'bg-black/5 text-black/50' };
@@ -334,8 +343,21 @@ function PrepTab() {
       </div>
     );
   }
+  if (d.status === 'ws_cancelled' || d.status === 'noshow') {
+    return (
+      <div className="px-4 pt-4">
+        <div className="bg-white rounded-3xl p-4 ring-1 ring-black/10">
+          <div className="flex items-center gap-2 font-bold">{d.status === 'noshow' ? <UserX size={18} className="text-black/60" /> : <Ban size={18} className="text-red-600" />}
+            {d.status === 'noshow' ? w(`ألغيت الحجز ${d.reqId} لعدم الحضور`, `You cancelled ${d.reqId} — no-show`, `${d.reqId} منسوخ — گاہک نہیں آیا`) : w(`ألغيت الصفقة ${d.reqId}`, `You cancelled ${d.reqId}`, `آپ نے ${d.reqId} منسوخ کیا`)}</div>
+          <div className="mt-2 text-[13px] text-black/65">{w('السبب:', 'Reason:', 'وجہ:')} <b>{w(d.reason.ar, d.reason.en, d.reason.ur)}</b></div>
+          <div className="mt-2 text-[12px] text-black/50">{d.status === 'noshow' ? w('تم إبلاغ العميل وإدارة CARVO · القطعة تعود لمخزونك', 'Customer and CARVO admin notified · part returns to your stock', 'گاہک اور CARVO کو اطلاع · پرزہ اسٹاک میں') : w('يُرد العربون للعميل · تم إبلاغ إدارة CARVO · القطعة تعود لمخزونك', 'Deposit refunded · CARVO admin notified · part returns to your stock', 'ڈپازٹ واپس · CARVO کو اطلاع · پرزہ اسٹاک میں')}</div>
+        </div>
+      </div>
+    );
+  }
   const done = d.status === 'completed';
   const left = 5 - ws.attempts;
+  const noShowLeft = noShowReadyAt(s) - now;
   return (
     <div className="px-4 pt-3">
       <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className={`rounded-3xl p-3.5 text-white relative overflow-hidden ${done ? 'bg-gradient-to-br from-ok to-[#137552]' : 'bg-gradient-to-br from-maroon to-[#4A0B1E]'}`}>
@@ -386,9 +408,37 @@ function PrepTab() {
           </div>
         </div>
       ))}
+      {!done && d.pickupReported && (
+        <div className="mt-3 rounded-2xl bg-[#E8F1FB] text-[#1D4F80] ring-1 ring-[#BFD6EE] px-3 py-2.5 text-[12px] font-semibold flex gap-2">
+          <Info size={15} className="shrink-0 mt-0.5" />{w('أبلغت أن العميل استلم القطعة — تم إشعار العميل، وبانتظار تأكيد إدارة CARVO', 'You reported the customer picked up the part — customer notified, awaiting CARVO admin confirmation', 'آپ نے وصولی کی اطلاع دی — CARVO کی تصدیق کا انتظار')}
+        </div>
+      )}
+      {!done && (
+        <div className="mt-4 space-y-2">
+          {!d.pickupReported && (
+            <button onClick={() => wsOpenSheet('picked')} className="w-full h-12 rounded-2xl bg-ink text-white text-[13.5px] font-bold flex items-center justify-center gap-2 active:scale-[.98] transition">
+              <PackageCheck size={17} />{w('العميل استلم القطعة', 'Customer picked up the part', 'گاہک نے پرزہ لے لیا')}
+            </button>
+          )}
+          <div className="grid grid-cols-2 gap-2">
+            <button onClick={() => wsOpenSheet('cancel')} className="h-11 rounded-2xl bg-white ring-1 ring-red-200 text-red-600 text-[12.5px] font-bold flex items-center justify-center gap-1.5">
+              <Ban size={15} />{w('إلغاء الصفقة', 'Cancel deal', 'سودا منسوخ')}
+            </button>
+            <button disabled={noShowLeft > 0} onClick={() => wsOpenSheet('noshow')} className="h-11 rounded-2xl bg-white ring-1 ring-black/10 text-[12.5px] font-bold flex items-center justify-center gap-1.5 disabled:text-black/30 leading-tight px-1">
+              {noShowLeft > 0 ? <Lock size={14} /> : <UserX size={15} />}{w('إلغاء لعدم الحضور', 'No-show cancel', 'گاہک نہیں آیا')}
+            </button>
+          </div>
+          {noShowLeft > 0 && (
+            <div className="text-center text-[11px] text-black/45">
+              {w('إلغاء لعدم الحضور متاح بعد', 'No-show cancel available in', 'دستیاب ہوگا')} <span className="font-[Inter] font-bold tabular-nums" dir="ltr">{hms(noShowLeft)}</span>
+              <button onClick={wsSkip48h} className="ms-1.5 text-black/35 underline">{w(`(تقديم الوقت ${s.timersCfg.showUpHours} ساعة — للعرض فقط)`, `(skip ${s.timersCfg.showUpHours}h — demo only)`, '(ڈیمو)')}</button>
+            </div>
+          )}
+        </div>
+      )}
       {done && (
         <div className="mt-4 bg-white rounded-3xl p-4 text-center ring-1 ring-ok/30">
-          <div className="text-ok font-bold">{w('تم التحقق من الكود 4827 ✓', 'Code 4827 verified ✓', 'کوڈ 4827 تصدیق شدہ ✓')}</div>
+          <div className="text-ok font-bold">{d.closedByAdmin ? w('أكدت إدارة CARVO استلام العميل ✓', 'CARVO admin confirmed the pickup ✓', 'CARVO نے وصولی کی تصدیق کی ✓') : w('تم التحقق من الكود 4827 ✓', 'Code 4827 verified ✓', 'کوڈ 4827 تصدیق شدہ ✓')}</div>
           <div className="text-[12px] text-black/50 mt-1">{w('أُضيفت الصفقة إلى سجلك', 'Deal added to your history', 'سودا تاریخ میں شامل')}</div>
         </div>
       )}
@@ -487,6 +537,69 @@ function SuccessOverlay() {
           <div className="mt-6 text-[26px] font-bold">{w('اكتملت الصفقة ✓', 'Deal completed ✓', 'سودا مکمل ✓')}</div>
           <div className="mt-2 text-white/80 text-[14px]">{d.reqId} · {w('استلمت', 'Collected', 'وصول')} <span className="font-[Inter] font-bold">{fmt2(d.rest)}</span> {w('ريال نقداً', 'QAR cash', 'ریال نقد')}</div>
           <button onClick={wsCloseSuccess} className="mt-8 h-12 px-10 rounded-2xl bg-white text-ok font-bold">{w('تم', 'Done', 'ٹھیک ہے')}</button>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+// ------------------------------------------------------------------
+// Confirmation sheets for the three deal actions
+// ------------------------------------------------------------------
+function WsSheet() {
+  const { s, w } = useW();
+  const ws = s.ws;
+  const d = ws.deal;
+  const open = ws.sheet && d?.status === 'confirmed';
+  const cfg = {
+    cancel: {
+      icon: Ban, tone: 'text-red-600 bg-red-50',
+      title: w(`إلغاء الصفقة ${d?.reqId}؟`, `Cancel deal ${d?.reqId}?`, `سودا ${d?.reqId} منسوخ کریں؟`),
+      warn: w('سيُرد العربون للعميل كاملاً وفوراً، ويُسجَّل الإلغاء في ملف ورشتك لدى إدارة CARVO.', 'The customer gets the full deposit back immediately, and the cancellation is logged on your workshop record with CARVO admin.', 'گاہک کو پورا ڈپازٹ فوراً واپس ملے گا اور منسوخی آپ کے ریکارڈ میں درج ہوگی۔'),
+      cta: w('تأكيد الإلغاء', 'Confirm cancellation', 'منسوخی کی تصدیق'), action: wsCancelDeal, needReason: true, danger: true,
+    },
+    noshow: {
+      icon: UserX, tone: 'text-black/70 bg-black/5',
+      title: w(`إلغاء ${d?.reqId} لعدم حضور العميل؟`, `Cancel ${d?.reqId} — customer no-show?`, `${d?.reqId} — گاہک نہیں آیا؟`),
+      warn: w(`مرّت ${s.timersCfg.showUpHours} ساعة على الحجز دون حضور العميل. سيُبلَّغ العميل وإدارة CARVO، وتعود القطعة لمخزونك.`, `${s.timersCfg.showUpHours} hours have passed without the customer showing up. The customer and CARVO admin will be notified and the part returns to your stock.`, `${s.timersCfg.showUpHours} گھنٹے گزر گئے۔ گاہک اور CARVO کو اطلاع دی جائے گی۔`),
+      cta: w('تأكيد الإلغاء', 'Confirm cancellation', 'منسوخی کی تصدیق'), action: wsCancelNoShow, danger: true,
+    },
+    picked: {
+      icon: PackageCheck, tone: 'text-ink bg-black/5',
+      title: w('هل استلم العميل القطعة فعلاً؟', 'Did the customer really pick up the part?', 'کیا گاہک نے واقعی پرزہ لے لیا؟'),
+      warn: w('استخدم هذا الزر فقط إذا استلم العميل القطعة ولم يعطك الكود. سيصل للعميل إشعار بذلك، وتراجع إدارة CARVO البلاغ قبل إغلاق الصفقة.', "Only use this if the customer took the part without giving you the code. The customer will be notified, and CARVO admin reviews the report before closing the deal.", 'صرف اس صورت میں استعمال کریں جب گاہک نے کوڈ دیے بغیر پرزہ لیا ہو۔'),
+      cta: w('نعم، استلم القطعة', 'Yes, picked up', 'ہاں، لے لیا'), action: wsReportPickup,
+    },
+  }[ws.sheet] || {};
+  const I = cfg.icon;
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div className="absolute inset-0 z-40" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+          <div className="absolute inset-0 bg-black/45" onClick={wsCloseSheet} />
+          <motion.div initial={{ y: 420 }} animate={{ y: 0 }} exit={{ y: 420 }} transition={{ type: 'spring', stiffness: 300, damping: 32 }} className="absolute bottom-0 inset-x-0 bg-[#F3F2F0] rounded-t-[32px] p-4 pb-9">
+            <div className="w-10 h-1 rounded-full bg-black/15 mx-auto mb-3" />
+            <div className="flex items-center gap-2.5">
+              <div className={`w-10 h-10 rounded-2xl grid place-items-center ${cfg.tone}`}><I size={20} /></div>
+              <div className="text-[16px] font-bold leading-snug">{cfg.title}</div>
+            </div>
+            <div className="mt-3 flex gap-2 text-[12px] leading-relaxed bg-warn/10 text-[#7A4E08] rounded-xl px-3 py-2.5"><AlertTriangle size={15} className="shrink-0 mt-0.5" />{cfg.warn}</div>
+            {cfg.needReason && (
+              <div className="mt-3 space-y-1.5">
+                <div className="text-[12.5px] font-bold">{w('سبب الإلغاء', 'Cancellation reason', 'منسوخی کی وجہ')}</div>
+                {WS_CANCEL_REASONS.map((r) => (
+                  <button key={r.id} onClick={() => wsPickCancelReason(r.id)} className={`w-full p-3 rounded-2xl text-start flex items-center gap-3 transition ${ws.cancelReason === r.id ? 'bg-maroon-50 ring-2 ring-maroon' : 'bg-white ring-1 ring-black/10'}`}>
+                    <span className={`w-5 h-5 rounded-full ring-2 grid place-items-center ${ws.cancelReason === r.id ? 'ring-maroon' : 'ring-black/20'}`}>{ws.cancelReason === r.id && <span className="w-2.5 h-2.5 rounded-full bg-maroon" />}</span>
+                    <span className="text-[13px] font-semibold">{w(r.ar, r.en, r.ur)}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <button onClick={wsCloseSheet} className="h-12 rounded-2xl bg-white ring-1 ring-black/10 font-bold text-[14px]">{w('تراجع', 'Go back', 'واپس')}</button>
+              <button disabled={cfg.needReason && !ws.cancelReason} onClick={cfg.action} className={`h-12 rounded-2xl font-bold text-[14px] text-white disabled:opacity-40 ${cfg.danger ? 'bg-red-600' : 'bg-ink'}`}>{cfg.cta}</button>
+            </div>
+          </motion.div>
         </motion.div>
       )}
     </AnimatePresence>

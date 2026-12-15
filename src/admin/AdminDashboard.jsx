@@ -7,7 +7,7 @@ import {
   Target, Timer, ShoppingCart, ThumbsDown, Banknote, Wallet, Store, Repeat, LogOut, BellRing, AlertTriangle,
   ArrowUpRight, ArrowDownRight, Clock, Settings2, Receipt, RotateCcw, CreditCard, CheckCircle2, Table2,
 } from 'lucide-react';
-import { useStore, setTier, setTimerCfg, realert, adminToast, dealAmounts } from '../lib/store';
+import { useStore, setTier, setTimerCfg, realert, adminToast, dealAmounts, adminConfirmPickup } from '../lib/store';
 import { fmt, fmt2, commission, tx } from '../lib/data';
 
 const C_REQ = '#A8244C';
@@ -48,7 +48,8 @@ export default function AdminDashboard() {
   const data = useMemo(series, []);
   const live = s.request;
   const amounts = dealAmounts(s);
-  const liveDeposit = live && ['confirmed', 'completed', 'refunded'].includes(live.status) ? amounts.deposit : 0;
+  const liveDeposit = live && ['confirmed', 'completed', 'refunded', 'cancelled'].includes(live.status) ? amounts.deposit : 0;
+  const liveRefunded = live && (live.status === 'refunded' || (live.status === 'cancelled' && live.cancelBy === 'workshop'));
 
   const kpis = [
     [Target, t('تغطية العروض', 'Offer coverage'), '87%', '+4.2', true, t('طلبات حصلت على عرض واحد+', 'Requests with ≥1 offer')],
@@ -68,6 +69,7 @@ export default function AdminDashboard() {
     confirmed: [t('صفقة مؤكدة', 'Confirmed'), 'bg-maroon-50 text-maroon ring-maroon/20'],
     completed: [t('مكتملة', 'Completed'), 'bg-emerald-50 text-emerald-700 ring-emerald-200'],
     refunded: [t('ملغاة بعد الدفع', 'Cancelled after payment'), 'bg-zinc-100 text-zinc-600 ring-zinc-200'],
+    cancelled: [t('ألغتها الورشة', 'Cancelled by workshop'), 'bg-zinc-100 text-zinc-600 ring-zinc-200'],
   };
   const liveStatus = live ? (live.status === 'pending' && s.offers.length ? 'offers' : live.status) : null;
   const rows = [
@@ -85,8 +87,8 @@ export default function AdminDashboard() {
   ];
 
   const ledger = [
-    ...(liveDeposit ? [[live.status === 'refunded' ? 'refund' : 'deposit', live.id, live.status === 'refunded' ? -liveDeposit : liveDeposit, t('الآن', 'now')]] : []),
-    ...(liveDeposit && live.status !== 'refunded' ? [['fee', live.id, -Math.round(liveDeposit * 0.025 * 100) / 100, t('الآن', 'now')]] : []),
+    ...(liveDeposit ? [[liveRefunded ? 'refund' : 'deposit', live.id, liveRefunded ? -liveDeposit : liveDeposit, t('الآن', 'now')]] : []),
+    ...(liveDeposit && !liveRefunded ? [['fee', live.id, -Math.round(liveDeposit * 0.025 * 100) / 100, t('الآن', 'now')]] : []),
     ['deposit', 'P-118', 51, '14:02'], ['fee', 'P-118', -1.28, '14:02'], ['refund', 'P-109', -31.5, '11:40'], ['deposit', 'P-112', 63, '09:15'], ['fee', 'P-112', -1.58, '09:15'],
   ];
   const ledgerMeta = {
@@ -95,7 +97,7 @@ export default function AdminDashboard() {
     fee: [t('رسوم بوابة', 'Gateway fee'), CreditCard, 'text-sky-700 bg-sky-50'],
   };
   const held = 2340 + (live?.status === 'confirmed' ? liveDeposit : 0);
-  const pendingRefunds = 412.5 + (live?.status === 'refunded' ? liveDeposit : 0);
+  const pendingRefunds = 412.5 + (liveRefunded ? liveDeposit : 0);
 
   const tip = {
     contentStyle: { borderRadius: 12, border: '1px solid rgba(0,0,0,.06)', boxShadow: '0 10px 30px -12px rgba(0,0,0,.25)', fontFamily: 'Inter, IBM Plex Sans Arabic', fontSize: 12, direction: rtl ? 'rtl' : 'ltr' },
@@ -217,6 +219,28 @@ export default function AdminDashboard() {
           <Card>
             <CardHead icon={Clock} title={t('قرارات معلّقة', 'Pending decisions')} sub={t('تحتاج تدخل الفريق', 'Need team action')} right={<span className="text-[11px] font-bold bg-red-50 text-red-700 rounded-full px-2 py-1">1 {t('متأخر', 'overdue')}</span>} />
             <div className="px-4 pb-4 space-y-2.5">
+              <AnimatePresence initial={false}>
+                {s.ws.deal?.pickupReported && live?.status === 'confirmed' && (
+                  <motion.div key="pick" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="rounded-xl p-3 bg-sky-50 ring-1 ring-sky-200">
+                    <div className="flex items-center justify-between text-[11px]"><span className="font-[Inter] font-bold text-sky-800">{live.id} · LIVE</span><span className="text-sky-700">{t('الآن', 'now')}</span></div>
+                    <div className="mt-1 text-[13px] font-semibold text-sky-950 leading-snug">{t('الورشة أبلغت أن العميل استلم القطعة — بانتظار التأكيد', 'Workshop reports customer picked up the part — awaiting confirmation')}</div>
+                    <div className="mt-2 flex gap-2"><button onClick={adminConfirmPickup} className="h-7 px-3 rounded-lg bg-sky-700 text-white text-[11.5px] font-bold">{t('تأكيد', 'Confirm')}</button></div>
+                  </motion.div>
+                )}
+                {s.cancellations.map((c) => (
+                  <motion.div key={'x' + c.id + c.at} initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} className="rounded-xl p-3 bg-amber-50 ring-1 ring-amber-200">
+                    <div className="flex items-center justify-between text-[11px]"><span className="font-[Inter] font-bold text-amber-800">{c.id}</span><span className="text-amber-700">{t('تنبيه إلغاء', 'Cancellation alert')}</span></div>
+                    <div className="mt-1 text-[13px] font-semibold text-amber-950 leading-snug">{c.by === 'noshow' ? t('ألغت الورشة الحجز لعدم حضور العميل', 'Workshop cancelled — customer no-show') : t('ألغت الورشة الصفقة', 'Workshop cancelled the deal')} · {L(c.reason)}</div>
+                  </motion.div>
+                ))}
+                {s.complaints.map((c) => (
+                  <motion.div key={c.id} initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} className="rounded-xl p-3 bg-maroon-50 ring-1 ring-maroon/20">
+                    <div className="flex items-center justify-between text-[11px]"><span className="font-[Inter] font-bold text-maroon">{c.id} · {c.reqId}</span><span className="text-maroon/70">{t('شكوى جديدة', 'New complaint')}</span></div>
+                    <div className="mt-1 text-[13px] font-semibold leading-snug">{L(c.reason)}</div>
+                    {c.text && <div className="mt-0.5 text-[12px] text-black/55">«{c.text}»</div>}
+                  </motion.div>
+                ))}
+              </AnimatePresence>
               <div className="rounded-xl p-3 bg-red-50 ring-1 ring-red-200">
                 <div className="flex items-center justify-between"><span className="text-[11px] font-[Inter] font-bold text-red-700">P-103 · {t('متأخر 6 ساعات', '6h overdue')}</span><AlertTriangle size={14} className="text-red-600" /></div>
                 <div className="mt-1 text-[13px] font-semibold text-red-900 leading-snug">{t('الورشة أبلغت أن العميل استلم القطعة — بانتظار التأكيد', 'Workshop reports customer picked up the part — awaiting confirmation')}</div>

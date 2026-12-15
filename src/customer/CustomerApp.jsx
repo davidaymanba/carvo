@@ -4,16 +4,18 @@ import {
   ChevronLeft, ChevronRight, Bell, Search, Sparkles, Camera, Plus, X, Check, ShieldCheck, Lock, Timer, Star, Clock,
   MapPin, Phone as PhoneIcon, MessageCircle, Navigation, Share2, Home, ListOrdered, User, Car, Wrench, BadgeCheck,
   ArrowUpDown, Images, Info, RotateCcw, Receipt, ThumbsUp, CreditCard, ScanFace, AlertTriangle, FileText, Zap, EyeOff,
+  MessageSquareWarning, Ban,
 } from 'lucide-react';
 import {
   useStore, custGo, custTab, startWizard, pickMake, pickModel, pickYear, setQuery, pickPart, answer, setCustNotes,
   addPhoto, removePhoto, toggleRegCard, wizBack, wizNext, submitWizard, setSort, openOffer, setGallery, chooseOffer,
   payStart, payCancel, payConfirm, openReject, closeReject, pickReason, confirmReject, resendRequest, setRating,
   sendRating, REJECT_REASONS, dealAmounts, findOffer, selectedOffer, notify,
+  openComplaint, closeComplaint, pickComplaintReason, setComplaintText, submitComplaint, COMPLAINT_REASONS,
 } from '../lib/store';
 import {
   MAKES, MODELS, YEARS, PARTS, PART_GROUPS, QUESTIONS, searchParts, PART_TYPES, CONDITIONS, WORKSHOPS, PICKUP_CODE,
-  OTP_CODE, CUSTOMER, commission, fmt, fmt2, tx,
+  OTP_CODE, CUSTOMER, CARVO_INFO, commission, fmt, fmt2, tx,
 } from '../lib/data';
 import { StatusBar, PhoneToast, PartArt, Watermark, Confetti, Stars, useNow, hms, Logo, LogoMark } from '../ui/kit';
 
@@ -77,7 +79,7 @@ export default function CustomerApp() {
   const s = useStore();
   const { lang, rtl } = useL();
   const screen = s.cust.screen;
-  const Screen = { home: HomeScreen, wizard: Wizard, otp: OtpScreen, offers: OffersScreen, offer: OfferDetail, payment: Payment, reveal: Reveal, refund: Refund, receipt: ReceiptScreen, mine: MyRequests }[screen] || HomeScreen;
+  const Screen = { home: HomeScreen, wizard: Wizard, otp: OtpScreen, offers: OffersScreen, offer: OfferDetail, payment: Payment, reveal: Reveal, refund: Refund, cancelled: Cancelled, receipt: ReceiptScreen, mine: MyRequests }[screen] || HomeScreen;
   const darkStatus = screen === 'home';
   return (
     <div dir={rtl ? 'rtl' : 'ltr'} className="absolute inset-0 bg-cream text-ink text-[14px]">
@@ -91,6 +93,8 @@ export default function CustomerApp() {
     </div>
   );
 }
+
+const screenFor = (status) => ({ confirmed: 'reveal', completed: 'receipt', refunded: 'refund', cancelled: 'cancelled' }[status] || 'offers');
 
 // ------------------------------------------------------------------
 function TabBar({ active }) {
@@ -120,6 +124,7 @@ function StatusPill({ status }) {
     confirmed: [t('صفقة مؤكدة', 'Confirmed'), 'bg-maroon-50 text-maroon'],
     completed: [t('مكتملة', 'Completed'), 'bg-ok/10 text-ok'],
     refunded: [t('ملغاة · مستردة', 'Cancelled · refunded'), 'bg-black/5 text-black/60'],
+    cancelled: [t('ألغتها الورشة', 'Cancelled by workshop'), 'bg-black/5 text-black/60'],
   }[status] || ['', ''];
   return <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${m[1]}`}>{m[0]}</span>;
 }
@@ -157,7 +162,7 @@ function HomeScreen() {
 
         {req && (
           <div className="px-4 mt-4">
-            <button onClick={() => custGo(req.status === 'confirmed' ? 'reveal' : req.status === 'completed' ? 'receipt' : req.status === 'refunded' ? 'refund' : 'offers')}
+            <button onClick={() => custGo(screenFor(req.status))}
               className="w-full bg-white rounded-2xl p-3.5 ring-1 ring-maroon/15 flex items-center gap-3 text-start">
               <div className="w-11 h-11 rounded-xl overflow-hidden"><PartArt kind="headlight" className="w-full h-full" /></div>
               <div className="flex-1 min-w-0">
@@ -808,6 +813,13 @@ function Reveal() {
             </div>
           </motion.div>
 
+          {s.ws.deal?.pickupReported && s.request?.status === 'confirmed' && (
+            <div className="rounded-2xl bg-[#E8F1FB] text-[#1D4F80] ring-1 ring-[#BFD6EE] px-3 py-2.5 text-[12px] leading-relaxed">
+              <div className="flex gap-2 font-semibold"><Info size={15} className="shrink-0 mt-0.5" />{t('أبلغت الورشة أنك استلمت القطعة. إذا لم تستلمها، قدّم شكوى الآن.', "The workshop reports you picked up the part. If you didn't, file a complaint now.")}</div>
+              <button onClick={openComplaint} className="mt-2 h-8 px-3 rounded-lg bg-[#1D4F80] text-white text-[11.5px] font-bold">{t('لم أستلمها — قدّم شكوى', "I didn't — file a complaint")}</button>
+            </div>
+          )}
+
           {s.request?.status !== 'completed' && (
             <div className="bg-warn/10 text-[#9A6410] rounded-2xl px-3 py-2.5 text-[12px] leading-relaxed flex gap-2">
               <Clock size={15} className="shrink-0 mt-0.5" />
@@ -831,9 +843,11 @@ function Reveal() {
             </button>
             {locked && <div className="text-[11.5px] text-center text-black/50 bg-black/5 rounded-xl p-2">{t('الإلغاء مجمّد لمدة ساعة بعد 5 محاولات كود خاطئة من الورشة', 'Cancellation frozen for 1 hour after 5 wrong code attempts')}</div>}
           </div>
+          <ComplaintButton />
         </div>
       </Scroll>
       <RejectSheet />
+      <ComplaintSheet />
     </>
   );
 }
@@ -894,6 +908,80 @@ function Refund() {
   );
 }
 
+function ComplaintButton() {
+  const s = useStore();
+  const { t } = useL();
+  return (
+    <button onClick={openComplaint} className="w-full h-11 rounded-2xl bg-white ring-1 ring-black/10 text-[12.5px] font-bold text-black/70 flex items-center justify-center gap-2">
+      <MessageSquareWarning size={16} />{t('شكوى على هذا الطلب', 'Complaint about this request')} · <span className="font-[Inter]">{s.request?.id}</span>
+    </button>
+  );
+}
+
+function ComplaintSheet() {
+  const s = useStore();
+  const { t, L } = useL();
+  const c = s.cust;
+  return (
+    <AnimatePresence>
+      {c.complaintOpen && (
+        <motion.div className="absolute inset-0 z-40" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+          <div className="absolute inset-0 bg-black/40" onClick={closeComplaint} />
+          <motion.div initial={{ y: 480 }} animate={{ y: 0 }} exit={{ y: 480 }} transition={{ type: 'spring', stiffness: 300, damping: 32 }} className="absolute bottom-0 inset-x-0 bg-cream rounded-t-[32px] p-4 pb-9 max-h-[88%] overflow-y-auto no-scrollbar">
+            <div className="w-10 h-1 rounded-full bg-black/15 mx-auto mb-3" />
+            <div className="text-[17px] font-bold">{t('تقديم شكوى', 'File a complaint')}</div>
+            <div className="text-[12.5px] text-black/50 mt-0.5">{t('مرتبطة بالطلب', 'Linked to request')} <span className="font-[Inter] font-bold text-ink">{s.request?.id}</span></div>
+            <div className="mt-3 space-y-1.5">
+              {COMPLAINT_REASONS.map((r) => (
+                <button key={r.id} onClick={() => pickComplaintReason(r.id)} className={`w-full p-3 rounded-2xl text-start flex items-center gap-3 transition ${c.complaintReason === r.id ? 'bg-maroon-50 ring-2 ring-maroon' : 'bg-white ring-1 ring-black/10'}`}>
+                  <span className={`w-5 h-5 rounded-full ring-2 grid place-items-center ${c.complaintReason === r.id ? 'ring-maroon' : 'ring-black/20'}`}>{c.complaintReason === r.id && <span className="w-2.5 h-2.5 rounded-full bg-maroon" />}</span>
+                  <span className="text-[13.5px] font-semibold">{L(r)}</span>
+                </button>
+              ))}
+            </div>
+            <textarea value={c.complaintText} onChange={(e) => setComplaintText(e.target.value)} rows={3} placeholder={t('اشرح المشكلة (اختياري)', 'Describe the problem (optional)')}
+              className={`mt-3 w-full rounded-2xl bg-white ring-1 outline-none p-3 text-[13px] resize-none ${c.complaintFlag ? 'ring-red-300' : 'ring-black/10 focus:ring-maroon'}`} />
+            {c.complaintFlag && <div className="mt-1 flex items-center gap-1.5 text-[12px] text-red-600 font-semibold"><AlertTriangle size={14} />{t('يُمنع مشاركة أرقام التواصل', 'Sharing contact details is not allowed')}</div>}
+            <Btn className="w-full mt-3" disabled={!c.complaintReason} onClick={submitComplaint}>{t('إرسال الشكوى', 'Submit complaint')}</Btn>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+function Cancelled() {
+  const s = useStore();
+  const { t, L } = useL();
+  const o = selectedOffer(s);
+  const { deposit } = dealAmounts(s, o);
+  const r = s.request;
+  const noshow = r?.cancelBy === 'noshow';
+  return (
+    <div className="absolute inset-0 flex flex-col">
+      <Header title={noshow ? t('أُلغي الحجز', 'Reservation cancelled') : t('ألغت الورشة الصفقة', 'Workshop cancelled the deal')} sub={r?.id} onBack={() => custGo('home')} />
+      <div className="flex-1 px-6 flex flex-col items-center text-center pt-4 overflow-y-auto no-scrollbar">
+        <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring' }} className="w-20 h-20 rounded-full bg-black/5 text-black/60 grid place-items-center"><Ban size={36} /></motion.div>
+        <div className="mt-4 text-[19px] font-bold leading-snug">{noshow ? t(`ألغت الورشة الحجز لعدم الحضور خلال ${s.timersCfg.showUpHours} ساعة`, `The workshop cancelled — you didn't come within ${s.timersCfg.showUpHours}h`) : t('نعتذر، ألغت الورشة الصفقة', 'Sorry, the workshop cancelled the deal')}</div>
+        {!noshow && <div className="mt-1 text-[13px] text-black/55">{t('السبب:', 'Reason:')} <b className="text-ink">{L(r?.cancelReason)}</b></div>}
+        {!noshow && (
+          <div className="mt-4 w-full bg-ok/5 ring-1 ring-ok/20 rounded-2xl p-3">
+            <div className="text-[12.5px] text-ok font-bold">{t('يُرد لك العربون كاملاً', 'Your deposit is fully refunded')}</div>
+            <div className="mt-1 text-[26px] text-ok"><QAR v={fmt2(deposit)} big /></div>
+            <div className="text-[11.5px] text-black/50">{t('إلى بطاقتك المنتهية بـ 4242', 'To your card ending 4242')}</div>
+          </div>
+        )}
+        <div className="mt-4 w-full"><ComplaintButton /></div>
+      </div>
+      <div className="px-4 pb-9 pt-2 space-y-2">
+        <Btn className="w-full" onClick={resendRequest}><RotateCcw size={17} />{t('أعد إرسال طلبي للورش', 'Resend my request to workshops')}</Btn>
+        <Btn kind="ghost" className="w-full" onClick={() => custGo('home')}>{t('الرئيسية', 'Home')}</Btn>
+      </div>
+      <ComplaintSheet />
+    </div>
+  );
+}
+
 function ReceiptScreen() {
   const s = useStore();
   const { t, L } = useL();
@@ -901,7 +989,16 @@ function ReceiptScreen() {
   if (!o) return null;
   const w = WORKSHOPS[o.ws] || WORKSHOPS.noor;
   const { price, deposit, rest } = dealAmounts(s, o);
+  const refurb = o.type === 'refurb';
+  const Row = ({ a, b }) => <div className="flex justify-between gap-3"><span className="text-black/50 shrink-0">{a}</span><span className="font-semibold text-end">{b}</span></div>;
+  const Sec = ({ title, children }) => (
+    <div className="px-4 py-3 border-b border-dashed border-black/10 space-y-1.5 text-[12.5px]">
+      <div className="text-[11px] font-bold text-black/40 tracking-wide">{title}</div>
+      {children}
+    </div>
+  );
   return (
+    <>
     <Scroll className="pb-10">
       <Confetti count={28} />
       <div className="pt-[60px] px-6 flex flex-col items-center text-center">
@@ -914,12 +1011,35 @@ function ReceiptScreen() {
           <Logo />
           <div className="text-end text-[11px] text-black/45 font-[Inter]"><span dir="ltr">R-2026-{s.request?.id?.slice(2)}</span><br /><span dir="ltr">06 Dec 2026 · 4:12 PM</span></div>
         </div>
-        <div className="p-4 space-y-2 text-[13px]">
-          {[[t('الطلب', 'Request'), <span className="font-[Inter]">{s.request?.id}</span>], [t('القطعة', 'Part'), t('مصباح أمامي يمين', 'Front-right headlight')], [t('الورشة', 'Workshop'), L(w)], [t('سعر القطعة', 'Price'), <QAR v={fmt2(price)} />], [t('عربون (Apple Pay)', 'Deposit (Apple Pay)'), <QAR v={fmt2(deposit)} />], [t('نقداً للورشة', 'Cash to workshop'), <QAR v={fmt2(rest)} />]].map(([a, b], i) => (
-            <div key={i} className="flex justify-between gap-3"><span className="text-black/50">{a}</span><span className="font-semibold text-end">{b}</span></div>
-          ))}
+        <Sec title={t('البائع', 'Seller')}>
+          <Row a={t('الورشة', 'Workshop')} b={L(w)} />
+          <Row a={t('العنوان', 'Address')} b={L(w.addr)} />
+          <Row a={t('السجل التجاري', 'Commercial reg.')} b={<span className="font-[Inter]">{w.cr || '—'}</span>} />
+          <Row a={t('الهاتف', 'Phone')} b={<span className="font-[Inter]" dir="ltr">{w.phone || '—'}</span>} />
+        </Sec>
+        <Sec title={t('الوسيط', 'Intermediary')}>
+          <Row a={L(CARVO_INFO)} b={<span>{t('س.ت', 'CR')} <span className="font-[Inter]">{CARVO_INFO.cr}</span></span>} />
+        </Sec>
+        <Sec title={t('القطعة', 'Item')}>
+          <Row a={t('الطلب / العرض', 'Request / offer')} b={<span className="font-[Inter]">{s.request?.id} · {o.id}</span>} />
+          <Row a={t('القطعة', 'Part')} b={`${t('مصباح أمامي يمين', 'Front-right headlight')} · ${L(s.request?.car)}`} />
+          <Row a={t('النوع', 'Type')} b={L(PART_TYPES[o.type])} />
+          <Row a={t('الحالة', 'Condition')} b={`${refurb ? t('قطعة مجدّدة', 'Refurbished part') : t('قطعة مستعملة', 'Used part')} · ${L(CONDITIONS[o.condition])}`} />
+          <Row a={t('الكمية', 'Quantity')} b={<span className="font-[Inter]">1</span>} />
+          {o.partNo && <Row a={t('رقم القطعة', 'Part number')} b={<span className="font-[Inter]" dir="ltr">{o.partNo}</span>} />}
+        </Sec>
+        <Sec title={t('المبالغ', 'Amounts')}>
+          <Row a={t('سعر القطعة', 'Price')} b={<QAR v={fmt2(price)} />} />
+          <Row a={t('عربون (Apple Pay)', 'Deposit (Apple Pay)')} b={<QAR v={fmt2(deposit)} />} />
+          <Row a={t('نقداً للورشة', 'Cash to workshop')} b={<QAR v={fmt2(rest)} />} />
+        </Sec>
+        <div className={`px-4 py-3 text-[12px] font-semibold flex items-start gap-2 ${o.warranty ? 'bg-ok/5 text-ok' : 'bg-black/[.03] text-black/60'}`}>
+          <BadgeCheck size={15} className="shrink-0 mt-0.5" />
+          {o.warranty
+            ? t(`ضمان البائع: ${o.warranty} يوماً تبدأ من تاريخ هذا الإيصال`, `Seller warranty: ${o.warranty} days from the date of this receipt`)
+            : t('بيعت القطعة بدون ضمان بعد معاينة المشتري لها', 'Sold without warranty after inspection by the buyer')}
         </div>
-        <div className="px-4 py-3 bg-ok/5 text-ok text-[12px] font-semibold flex items-center gap-2"><BadgeCheck size={15} />{t(`ضمان ${o.warranty} يوم يبدأ من اليوم`, `${o.warranty}-day warranty starts today`)}</div>
+        <div className="px-4 py-2.5 text-center text-[10.5px] text-black/40 border-t border-black/5">{t('صادر إلكترونياً من منصة CARVO نيابة عن البائع', 'Issued electronically by the CARVO platform on behalf of the seller')}</div>
       </div>
       <div className="mx-4 mt-3 bg-white rounded-3xl p-4 ring-1 ring-black/5 text-center">
         <AnimatePresence mode="wait">
@@ -943,7 +1063,10 @@ function ReceiptScreen() {
           )}
         </AnimatePresence>
       </div>
+      <div className="mx-4 mt-3"><ComplaintButton /></div>
     </Scroll>
+    <ComplaintSheet />
+    </>
   );
 }
 
@@ -962,7 +1085,7 @@ function MyRequests() {
         <Header title={t('طلباتي', 'My requests')} />
         <div className="px-4 space-y-2.5">
           {items.map((it) => (
-            <button key={it.id} onClick={() => it.live && custGo(r.status === 'confirmed' ? 'reveal' : r.status === 'completed' ? 'receipt' : r.status === 'refunded' ? 'refund' : 'offers')}
+            <button key={it.id} onClick={() => it.live && custGo(screenFor(r.status))}
               className={`w-full bg-white rounded-2xl p-3 ring-1 flex items-center gap-3 text-start ${it.live ? 'ring-maroon/20' : 'ring-black/5'}`}>
               <div className="w-12 h-12 rounded-xl bg-black/5 grid place-items-center"><Car size={20} className="text-black/50" /></div>
               <div className="flex-1 min-w-0"><div className="text-[11px] text-black/40 font-[Inter]">{it.id}</div><div className="text-[13.5px] font-bold truncate">{it.part}</div><div className="text-[12px] text-black/50 truncate">{it.car}</div></div>

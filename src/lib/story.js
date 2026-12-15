@@ -62,7 +62,7 @@ export const BEATS = [
     run: () => {
       const id = get().request?.id || 'P-125';
       wsOpenRequest(id);
-      wsForm({ price: '', type: 'oem_used', condition: 'excellent', warranty: 14 });
+      wsForm({ price: '', type: 'oem_used', condition: 'excellent', warranty: 14, partNo: '81130-06D10' });
       ['2', '25', '250'].forEach((v, i) => S(700 + i * 300, () => wsForm({ price: v })));
       S(3500, () => { flushTimers('offers', 2); wsSubmitOffer(); });
     },
