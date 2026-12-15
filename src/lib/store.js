@@ -281,7 +281,7 @@ export function sendRating() {
   notify('workshop', {
     tone: 'gold',
     title: { ar: `تقييم جديد ${stars}`, en: `New rating ${stars}`, ur: `نئی ریٹنگ ${stars}` },
-    body: { ar: `${CUSTOMER.ar} قيّم صفقة ${s.request?.id}: «قطعة ممتازة وتعامل راقٍ»`, en: `${CUSTOMER.en} rated ${s.request?.id}: “Great part, great service”` },
+    body: { ar: `${CUSTOMER.ar} قيّم صفقة ${s.request?.id} بـ ${s.cust.rating} من 5 نجوم`, en: `${CUSTOMER.en} rated ${s.request?.id} ${s.cust.rating} of 5 stars` },
     go: () => setWs({ tab: 'history' }),
   });
 }

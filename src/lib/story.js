@@ -53,7 +53,7 @@ export const BEATS = [
   },
   {
     step: 1, dur: 3000,
-    caption: C('خلال ثوانٍ يصل الطلب P-125 لكل الورش القريبة — بدون اسم العميل أو رقمه', 'In seconds, request P-125 reaches nearby workshops — without the customer’s name or number'),
+    caption: C('خلال ثوانٍ يصل الطلب P-125 لكل ورش تويوتا المتخصصة — بدون اسم العميل أو رقمه', 'In seconds, request P-125 reaches every Toyota specialist workshop — without the customer’s name or number'),
     run: () => sendRequest(),
   },
   {
@@ -114,7 +114,7 @@ export const BEATS = [
   },
   {
     step: 7, dur: 3400,
-    caption: C('محمد يقيّم الورشة ★★★★★ — ويصل التقييم لها فوراً', 'Mohammed rates the workshop ★★★★★ — and it lands instantly'),
+    caption: C('محمد يقيّم الورشة بالنجوم ★★★★★ — ويصل التقييم لها فوراً', 'Mohammed rates the workshop with stars ★★★★★ — and it lands instantly'),
     run: () => {
       setWs({ successOpen: false });
       [1, 2, 3, 4, 5].forEach((n) => S(200 + n * 180, () => setRating(n)));

@@ -140,8 +140,8 @@ function HomeScreen() {
             <button className="w-10 h-10 rounded-full bg-white/10 grid place-items-center relative"><Bell size={18} /><span className="absolute top-2 end-2.5 w-2 h-2 rounded-full bg-warn" /></button>
           </div>
           <div className="relative mt-6 text-white/70 text-[13px]">{t(`أهلاً ${CUSTOMER.ar} 👋`, `Hi ${CUSTOMER.en} 👋`)}</div>
-          <h1 className="relative mt-1 text-[25px] leading-[1.35] font-bold">{t('قطعتك من أقرب تشليح… بضغطة زر', 'Your part from the nearest scrapyard… in one tap')}</h1>
-          <p className="relative mt-2 text-white/70 text-[13px] leading-relaxed">{t('أكثر من 120 تشليح في الدوحة يتنافسون على طلبك', '120+ Doha scrapyards compete for your request')}</p>
+          <h1 className="relative mt-1 text-[25px] leading-[1.35] font-bold">{t('قطعتك من الورش المتخصصة… بضغطة زر', 'Your part from specialist workshops… in one tap')}</h1>
+          <p className="relative mt-2 text-white/70 text-[13px] leading-relaxed">{t('الورش المتخصصة في ماركة سيارتك تتنافس على طلبك', 'Workshops specialised in your car’s make compete for your request')}</p>
         </div>
         <div className="px-4 -mt-12 relative">
           <motion.button whileTap={{ scale: 0.98 }} onClick={startWizard}
@@ -172,7 +172,7 @@ function HomeScreen() {
         <div className="px-4 mt-5 grid grid-cols-3 gap-2.5">
           {[
             [ShieldCheck, t('عربون مسترد 100%', '100% refundable deposit'), 'text-ok bg-ok/10'],
-            [EyeOff, t('رقمك محمي', 'Your number is private'), 'text-maroon bg-maroon-50'],
+            [EyeOff, t('رقمك لا يظهر لأي ورشة قبل العربون', 'Your number stays hidden until the deposit'), 'text-maroon bg-maroon-50'],
             [Zap, t('عروض خلال دقائق', 'Offers in minutes'), 'text-[#A86C12] bg-warn/15'],
           ].map(([I, l, c], i) => (
             <div key={i} className="bg-white rounded-2xl p-3 ring-1 ring-black/5">
@@ -398,7 +398,7 @@ function PhotosStep() {
         )}
       </div>
       <div className="mt-5 text-[13px] font-bold">{t('صورة الاستمارة (رخصة السيارة)', 'Registration card photo')}</div>
-      <div className="text-[12px] text-black/50 mb-2">{t('لمطابقة القطعة برقم الهيكل — لا تُعرض بياناتك للورش', 'To match the part by VIN — your details stay private')}</div>
+      <div className="text-[12px] text-black/50 mb-2">{t('تساعد الورشة على مطابقة القطعة لسيارتك', 'Helps the workshop match the part to your car')}</div>
       <motion.button onClick={toggleRegCard} layout
         className={`w-full rounded-2xl p-3 flex items-center gap-3 text-start transition ${c.regCard ? 'bg-ok/5 ring-2 ring-ok/40' : 'bg-white border-2 border-dashed border-black/15'}`}>
         <div className={`w-20 h-13 rounded-lg grid place-items-center overflow-hidden relative ${c.regCard ? 'bg-gradient-to-br from-[#F1E3C8] to-[#D9C29A]' : 'bg-black/5'}`} style={{ height: 52 }}>
@@ -411,7 +411,7 @@ function PhotosStep() {
         </div>
         <div className="flex-1">
           <div className="font-bold text-[13px]">{c.regCard ? t('تم رفع الاستمارة', 'Registration uploaded') : t('ارفع صورة الاستمارة', 'Upload registration')}</div>
-          <div className="text-[11.5px] text-black/50">{c.regCard ? t('رقم الهيكل: JTNB•••••••4521', 'VIN: JTNB•••••••4521') : t('اختياري · يرفع دقة العروض', 'Optional · improves accuracy')}</div>
+          <div className="text-[11.5px] text-black/50">{c.regCard ? t('صورة الاستمارة مرفقة للورش', 'Registration photo attached for workshops') : t('اختياري · يرفع دقة العروض', 'Optional · improves accuracy')}</div>
         </div>
         {c.regCard && <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} className="w-7 h-7 rounded-full bg-ok text-white grid place-items-center"><Check size={16} /></motion.div>}
       </motion.button>
@@ -447,7 +447,7 @@ function OtpScreen() {
             {c.otpVerified ? (
               <motion.div key="ok" initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="flex flex-col items-center gap-2">
                 <div className="flex items-center gap-2 text-ok font-bold text-[15px]"><BadgeCheck size={20} />{t('تم التحقق ✓', 'Verified ✓')}</div>
-                <div className="text-[12px] text-black/45 flex items-center gap-2"><span className="w-3 h-3 border-2 border-maroon/30 border-t-maroon rounded-full animate-spin" />{t('جارٍ إرسال طلبك للورش القريبة…', 'Sending your request to nearby workshops…')}</div>
+                <div className="text-[12px] text-black/45 flex items-center gap-2"><span className="w-3 h-3 border-2 border-maroon/30 border-t-maroon rounded-full animate-spin" />{t('جارٍ إرسال طلبك للورش المتخصصة…', 'Sending your request to specialist workshops…')}</div>
               </motion.div>
             ) : (
               <motion.div key="wait" exit={{ opacity: 0 }} className="text-[12px] text-black/45">{t('يُعبّأ الرمز تلقائياً…', 'Code auto-fills…')}</motion.div>
@@ -455,7 +455,7 @@ function OtpScreen() {
           </AnimatePresence>
         </div>
       </div>
-      <div className="absolute bottom-10 inset-x-0 text-center text-[11.5px] text-black/40 px-8">{t('لن نشارك رقمك مع أي ورشة — التواصل يتم عبر CARVO فقط', 'We never share your number with workshops')}</div>
+      <div className="absolute bottom-10 inset-x-0 text-center text-[11.5px] text-black/40 px-8">{t('رقمك لا يظهر لأي ورشة قبل دفع العربون', 'Your number is not shown to any workshop before you pay the deposit')}</div>
     </div>
   );
 }
@@ -492,6 +492,7 @@ function OffersScreen() {
     return l;
   }, [s.offers, sort]);
   const cheapest = s.offers.length ? Math.min(...s.offers.map((o) => o.price)) : null;
+  const make = MAKES.find((m) => m.id === s.cust.make);
   return (
     <Scroll className="pb-10">
       <Header title={t('عروض طلبك', 'Your offers')} sub={t(`${s.offers.length} عروض · تصل المزيد`, `${s.offers.length} offers · more coming`)} onBack={() => custGo('home')}
@@ -510,7 +511,7 @@ function OffersScreen() {
         </AnimatePresence>
         <div className="flex items-center gap-3 bg-white/60 rounded-2xl p-3 ring-1 ring-black/5">
           <div className="relative w-10 h-10 radar text-maroon/60"><span /><span /><span /><div className="absolute inset-3 rounded-full bg-maroon" /></div>
-          <div className="text-[12px] text-black/55">{t('تم إبلاغ 38 ورشة قريبة — العروض تصل تباعاً', '38 nearby workshops notified — offers keep coming')}</div>
+          <div className="text-[12px] text-black/55">{t(`تم إرسال طلبك لكل ورش ${make?.ar || ''} المتخصصة — العروض تصل تباعاً`, `Your request was sent to every ${make?.en || ''} specialist workshop — offers keep coming`)}</div>
         </div>
       </div>
     </Scroll>
@@ -744,6 +745,13 @@ function Reveal() {
   const shown = s.cust.revealed;
   const locked = s.ws.locked;
   const toast = (ar, en) => notify('customer', { title: { ar: 'CARVO', en: 'CARVO' }, body: { ar, en }, silent: true, duration: 2200 });
+  const sharePickup = () => {
+    const msg = t(
+      `بيانات استلام قطعة من CARVO\nالطلب: ${s.request?.id}\nالقطعة: ${L(s.request?.part)} · ${L(s.request?.car)}\nالورشة: ${L(w)}\nالعنوان: ${L(w.addr)}\nساعات العمل: ${L(w.hours)}\nالمبلغ الباقي نقداً: ${fmt2(rest)} ريال\nكود الاستلام: ${PICKUP_CODE}\n(لا تعطِ الكود إلا بعد معاينة القطعة ودفع الباقي)`,
+      `CARVO pickup details\nRequest: ${s.request?.id}\nPart: ${L(s.request?.part)} · ${L(s.request?.car)}\nWorkshop: ${L(w)}\nAddress: ${L(w.addr)}\nHours: ${L(w.hours)}\nCash balance: QAR ${fmt2(rest)}\nPickup code: ${PICKUP_CODE}\n(Only share the code after inspecting the part and paying the balance)`,
+    );
+    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+  };
   return (
     <>
       <Scroll className="pb-10">
@@ -763,9 +771,9 @@ function Reveal() {
                 <div className="text-[11px] font-bold text-ok bg-ok/10 rounded-full px-2 py-1">{t('مفتوح الآن', 'Open now')}</div>
               </div>
               <div className="mt-3 grid grid-cols-3 gap-2">
-                {[[PhoneIcon, t('اتصال', 'Call'), 'bg-ink text-white', () => toast('جارٍ الاتصال بالورشة عبر خط CARVO المحمي…', 'Calling via CARVO masked line…')],
+                {[[PhoneIcon, t('اتصال', 'Call'), 'bg-ink text-white', () => toast(`جارٍ الاتصال بالورشة ${w.phone || ''}…`, `Calling the workshop ${w.phone || ''}…`)],
                   [MessageCircle, t('واتساب', 'WhatsApp'), 'bg-[#25D366] text-white', () => toast('فتح محادثة واتساب مع الورشة…', 'Opening WhatsApp chat…')],
-                  [Navigation, t('خرائط جوجل', 'Google Maps'), 'bg-white ring-1 ring-black/10', () => toast(`الاتجاهات: ${w.dist || 6} كم · 12 دقيقة`, `Directions: ${w.dist || 6} km · 12 min`)]].map(([I, l, c, fn], i) => (
+                  [Navigation, t('خرائط جوجل', 'Google Maps'), 'bg-white ring-1 ring-black/10', () => toast('فتح موقع الورشة على خرائط جوجل…', 'Opening the workshop location in Google Maps…')]].map(([I, l, c, fn], i) => (
                   <button key={i} onClick={fn} disabled={!shown} className={`h-11 rounded-xl text-[12px] font-bold flex items-center justify-center gap-1.5 ${c}`}><I size={15} />{l}</button>
                 ))}
               </div>
@@ -786,7 +794,7 @@ function Reveal() {
             <div className="absolute -top-10 -end-10 w-40 h-40 rounded-full bg-white/10 blur-2xl" />
             <div className="relative flex items-center justify-between">
               <div className="text-[13px] font-bold text-white/80">{t('كود الاستلام', 'Pickup code')}</div>
-              <span className="text-[11px] bg-white/15 rounded-full px-2 py-0.5">{s.request?.status === 'completed' ? t('مستخدم ✓', 'Used ✓') : t('صالح 48 ساعة', 'Valid 48h')}</span>
+              <span className="text-[11px] bg-white/15 rounded-full px-2 py-0.5">{s.request?.status === 'completed' ? t('مستخدم ✓', 'Used ✓') : t('صالح حتى الاستلام', 'Valid until pickup')}</span>
             </div>
             <div className="relative mt-3 flex justify-center gap-2.5" dir="ltr">
               {PICKUP_CODE.split('').map((d, i) => (
@@ -794,15 +802,25 @@ function Reveal() {
                   className="w-14 h-16 rounded-2xl bg-white/10 ring-1 ring-white/25 backdrop-blur grid place-items-center text-[34px] font-[Inter] font-extrabold [text-shadow:0_0_18px_rgba(255,255,255,.6)]">{shown ? d : '•'}</motion.div>
               ))}
             </div>
-            <div className="relative mt-3 text-[12px] leading-relaxed bg-black/20 rounded-xl px-3 py-2 flex gap-2"><ShieldCheck size={15} className="shrink-0 mt-0.5 text-warn" />{t('لا تعطِ الكود إلا بعد معاينة القطعة ودفع الباقي', 'Only share the code after inspecting the part and paying the balance')}</div>
+            <div className="relative mt-3 text-[12px] leading-relaxed bg-black/20 rounded-xl px-3 py-2 space-y-1.5">
+              <div className="flex gap-2"><ShieldCheck size={15} className="shrink-0 mt-0.5 text-warn" /><span>{t('لا تعطِ الكود إلا بعد معاينة القطعة ودفع الباقي', 'Only share the code after inspecting the part and paying the balance')}</span></div>
+              <div className="flex gap-2"><Receipt size={15} className="shrink-0 mt-0.5 text-warn" /><span>{t('الإيصال ووثيقة الضمان لا يصدران إلا بعد أن تدخل الورشة الكود أمامك', 'The receipt and warranty are only issued once the workshop enters the code in front of you')}</span></div>
+            </div>
           </motion.div>
+
+          {s.request?.status !== 'completed' && (
+            <div className="bg-warn/10 text-[#9A6410] rounded-2xl px-3 py-2.5 text-[12px] leading-relaxed flex gap-2">
+              <Clock size={15} className="shrink-0 mt-0.5" />
+              <span>{t(`احضر خلال ${s.timersCfg.showUpHours} ساعة، وبعدها يحق للورشة إلغاء الحجز`, `Come within ${s.timersCfg.showUpHours} hours — after that the workshop may cancel the reservation`)}</span>
+            </div>
+          )}
 
           <div className="bg-white rounded-2xl p-3 ring-1 ring-black/5 text-[13px] space-y-2">
             <div className="flex justify-between"><span className="text-black/55">{t('مدفوع (عربون)', 'Paid (deposit)')}</span><span className="text-ok font-semibold"><QAR v={fmt2(deposit)} /> ✓</span></div>
             <div className="flex justify-between font-bold"><span>{t('الباقي نقداً للورشة', 'Cash due at workshop')}</span><QAR v={fmt2(rest)} /></div>
           </div>
 
-          <Btn kind="ghost" className="w-full" onClick={() => toast('تم نسخ بيانات الاستلام — أرسلها لمن سيستلم عنك', 'Pickup details copied — send to whoever collects')}><Share2 size={17} />{t('مشاركة بيانات الاستلام', 'Share pickup details')}</Btn>
+          <Btn kind="ghost" className="w-full" onClick={sharePickup}><Share2 size={17} />{t('مشاركة بيانات الاستلام', 'Share pickup details')}</Btn>
 
           <div className="pt-1 space-y-2">
             <button disabled={locked} onClick={openReject} className={`w-full h-12 rounded-2xl text-[13px] font-bold flex items-center justify-center gap-2 transition ${locked ? 'bg-black/5 text-black/30' : 'bg-white ring-1 ring-red-200 text-red-600'}`}>

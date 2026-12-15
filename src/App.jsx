@@ -42,7 +42,7 @@ function TopBar() {
     <div className="relative z-30 h-16 shrink-0 px-6 flex items-center gap-5 bg-white/[.04] backdrop-blur-xl border-b border-white/10">
       <div className="flex items-center gap-3">
         <Logo dark />
-        <span className="hidden xl:block text-[12px] text-white/45 border-s border-white/15 ps-3">{t('قطعتك من أقرب تشليح… بضغطة زر', 'Your part from the nearest scrapyard… in one tap')}</span>
+        <span className="hidden xl:block text-[12px] text-white/45 border-s border-white/15 ps-3">{t('قطعتك من الورش المتخصصة… بضغطة زر', 'Your part from specialist workshops… in one tap')}</span>
       </div>
       <div className="flex-1 flex justify-center">
         <div className="relative flex bg-white/[.06] ring-1 ring-white/10 rounded-xl p-1">

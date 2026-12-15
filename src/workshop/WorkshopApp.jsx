@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Inbox, Tag, PackageCheck, History, Settings, Bell, BellOff, X, ChevronLeft, ChevronRight, Camera, AlertTriangle,
-  Send, Check, Lock, Delete, Clock, Star, TrendingUp, Wallet, Globe, Power, MapPin, Percent, LogOut, Car, Image as ImageIcon,
+  Send, Check, Lock, Delete, Clock, Star, Wallet, Globe, Power, Percent, LogOut, Car, Image as ImageIcon,
   CheckCircle2, XCircle, Info, Banknote, User,
 } from 'lucide-react';
 import {
@@ -23,9 +23,9 @@ const Cur = ({ v }) => {
 };
 
 const MOCK_REQS = [
-  { id: 'P-121', car: { ar: 'نيسان باترول 2016', en: 'Nissan Patrol 2016' }, part: { ar: 'الصدام الأمامي', en: 'Front bumper' }, art: 'bumper', ago: 12, offers: 3, det: { ar: 'أبيض · مع حساسات', en: 'White · with sensors' } },
-  { id: 'P-122', car: { ar: 'هيونداي سوناتا 2019', en: 'Hyundai Sonata 2019' }, part: { ar: 'كمبروسر المكيف', en: 'A/C compressor' }, art: 'gear', ago: 26, offers: 1, det: { ar: 'محرك 2.5L', en: '2.5L engine' } },
-  { id: 'P-119', car: { ar: 'لكزس LX570 2015', en: 'Lexus LX570 2015' }, part: { ar: 'مرآة جانبية', en: 'Side mirror' }, art: 'mirror', ago: 48, offers: 5, det: { ar: 'يسار · أسود', en: 'Left · Black' } },
+  { id: 'P-121', car: { ar: 'نيسان باترول 2016', en: 'Nissan Patrol 2016' }, part: { ar: 'الصدام الأمامي', en: 'Front bumper' }, art: 'bumper', ago: 12, det: { ar: 'أبيض · مع حساسات', en: 'White · with sensors' } },
+  { id: 'P-122', car: { ar: 'هيونداي سوناتا 2019', en: 'Hyundai Sonata 2019' }, part: { ar: 'كمبروسر المكيف', en: 'A/C compressor' }, art: 'gear', ago: 26, det: { ar: 'محرك 2.5L', en: '2.5L engine' } },
+  { id: 'P-119', car: { ar: 'لكزس LX570 2015', en: 'Lexus LX570 2015' }, part: { ar: 'مرآة جانبية', en: 'Side mirror' }, art: 'mirror', ago: 48, det: { ar: 'يسار · أسود', en: 'Left · Black' } },
 ];
 
 export default function WorkshopApp() {
@@ -108,7 +108,7 @@ function NewTab() {
   const live = r && r.status !== 'refunded' ? r : null;
   return (
     <div>
-      <Title right={<span className="text-[11px] text-black/45">{w('المنطقة: الدوحة · 15 كم', 'Area: Doha · 15 km', 'علاقہ: دوحہ')}</span>}>{w('طلبات جديدة', 'New requests', 'نئی درخواستیں')}</Title>
+      <Title right={<span className="text-[11px] text-black/45">{w('حسب تخصصك وماركاتك', 'Matched to your specialties & makes', 'آپ کی مہارت اور برانڈز کے مطابق')}</span>}>{w('طلبات جديدة', 'New requests', 'نئی درخواستیں')}</Title>
       {s.ws.paused && (
         <div className="mx-4 mb-2 rounded-2xl bg-black/5 p-3 text-[12px] text-black/60 flex items-center gap-2"><Power size={15} />{w('الورشة مغلقة مؤقتاً — لن تصلك طلبات جديدة', 'Workshop temporarily closed — no new requests', 'ورکشاپ عارضی طور پر بند ہے')}</div>
       )}
@@ -119,13 +119,13 @@ function NewTab() {
               onClick={() => wsOpenRequest(live.id)}
               className={`relative w-full text-start bg-white rounded-3xl p-3 ring-2 ${!s.ws.seen ? 'ring-maroon shadow-[0_12px_30px_-12px_rgba(138,21,56,.6)]' : 'ring-maroon/20'}`}>
               {!s.ws.seen && <span className="absolute -top-2 start-4 bg-maroon text-white text-[10px] font-bold px-2 py-0.5 rounded-full animate-pulse">{w('جديد', 'NEW', 'نیا')}</span>}
-              <ReqRow id={live.id} car={L(live.car)} part={L(live.part)} art="headlight" det={sideLabel(live.answers, w)} ago={w('الآن', 'now', 'ابھی')} offers={s.offers.length} sent={s.ws.sentFor[live.id]} />
+              <ReqRow id={live.id} car={L(live.car)} part={L(live.part)} art="headlight" det={sideLabel(live.answers, w)} ago={w('الآن', 'now', 'ابھی')} sent={s.ws.sentFor[live.id]} />
             </motion.button>
           )}
         </AnimatePresence>
         {MOCK_REQS.map((m) => (
           <button key={m.id} onClick={() => wsOpenRequest(m.id)} className="w-full text-start bg-white rounded-3xl p-3 ring-1 ring-black/5">
-            <ReqRow id={m.id} car={L(m.car)} part={L(m.part)} art={m.art} det={L(m.det)} ago={w(`منذ ${m.ago} د`, `${m.ago}m ago`, `${m.ago} منٹ پہلے`)} offers={m.offers} sent={s.ws.sentFor[m.id]} />
+            <ReqRow id={m.id} car={L(m.car)} part={L(m.part)} art={m.art} det={L(m.det)} ago={w(`منذ ${m.ago} د`, `${m.ago}m ago`, `${m.ago} منٹ پہلے`)} sent={s.ws.sentFor[m.id]} />
           </button>
         ))}
       </div>
@@ -141,7 +141,7 @@ function sideLabel(ans = {}, w) {
   return p.join(' · ') || '—';
 }
 
-function ReqRow({ id, car, part, art, det, ago, offers, sent }) {
+function ReqRow({ id, car, part, art, det, ago, sent }) {
   const { w } = useW();
   return (
     <div className="flex gap-3">
@@ -155,7 +155,6 @@ function ReqRow({ id, car, part, art, det, ago, offers, sent }) {
         <div className="text-[12px] text-black/55 truncate">{car} · {det}</div>
         <div className="mt-1.5 flex items-center gap-1.5 text-[10.5px]">
           <span className="bg-black/5 rounded-md px-1.5 py-0.5 flex items-center gap-1"><User size={10} />{w('العميل مخفي', 'Customer hidden', 'گاہک پوشیدہ')}</span>
-          <span className="bg-black/5 rounded-md px-1.5 py-0.5">{offers} {w('عروض', 'offers', 'پیشکشیں')}</span>
           {sent && <span className="bg-ok/10 text-ok rounded-md px-1.5 py-0.5 font-bold">{w('أرسلت', 'Sent', 'بھیجا')} {sent}</span>}
         </div>
       </div>
@@ -190,7 +189,7 @@ function RequestDetail() {
       </div>
       <div className="px-4 mt-2 flex flex-wrap gap-1.5 text-[11px]">
         <span className="bg-white rounded-md px-2 py-1 ring-1 ring-black/5">{det}</span>
-        {live && s.cust.regCard && <span className="bg-white rounded-md px-2 py-1 ring-1 ring-black/5 font-[Inter]">VIN JTNB•••4521</span>}
+        {live && s.cust.regCard && <span className="bg-white rounded-md px-2 py-1 ring-1 ring-black/5 flex items-center gap-1"><ImageIcon size={10} />{w('صورة الاستمارة مرفقة', 'Registration photo attached', 'رجسٹریشن کی تصویر منسلک')}</span>}
         {live && s.cust.notes && <span className="bg-white rounded-md px-2 py-1 ring-1 ring-black/5">“{s.cust.notes}”</span>}
         <span className="bg-white rounded-md px-2 py-1 ring-1 ring-black/5 flex items-center gap-1"><Lock size={10} />{w('بيانات العميل مخفية', 'Customer details hidden', 'گاہک کی معلومات پوشیدہ')}</span>
       </div>
@@ -270,8 +269,6 @@ function OffersTab() {
   const { s, w, L } = useW();
   const r = s.request;
   const mine = r && s.ws.sentFor[r.id];
-  const sorted = [...s.offers].sort((a, b) => a.price - b.price);
-  const rank = sorted.findIndex((o) => o.id === 'O-1265') + 1;
   const status = !r ? null
     : r.status === 'completed' && s.cust.selectedId === 'O-1265' ? ['completed', w('مكتمل ✓', 'Completed ✓', 'مکمل ✓')]
     : r.status === 'confirmed' && s.cust.selectedId === 'O-1265' ? ['won', w('تم قبول عرضك ✓', 'Accepted ✓', 'قبول ✓')]
@@ -298,11 +295,6 @@ function OffersTab() {
               <div><div className="font-bold">{L(r.part)}</div><div className="text-[12px] text-black/50">{L(r.car)}</div></div>
               <div className="text-[20px] text-maroon"><Cur v={mine} /></div>
             </div>
-            {status[0] === 'pending' && s.offers.length > 1 && (
-              <div className="mt-2.5 flex items-center gap-2 text-[11.5px] bg-ok/5 text-ok rounded-xl px-2.5 py-2 font-semibold">
-                <TrendingUp size={14} />{rank === 1 ? w(`عرضك الأرخص بين ${s.offers.length} عروض`, `Yours is the cheapest of ${s.offers.length} offers`, `آپ کی پیشکش سب سے سستی ہے`) : w(`ترتيب عرضك ${rank} من ${s.offers.length} حسب السعر`, `Ranked ${rank} of ${s.offers.length} by price`)}
-              </div>
-            )}
           </motion.div>
         )}
         {mock.map(([oid, rid, part, price, st]) => (
@@ -428,7 +420,7 @@ function HistoryTab() {
         {s.ws.newRating && (
           <motion.div initial={{ opacity: 0, scale: 0.9, y: -10 }} animate={{ opacity: 1, scale: 1, y: 0 }} className="mx-4 mt-3 rounded-3xl p-3.5 bg-gradient-to-br from-[#FFF5DE] to-white ring-1 ring-warn/40 shadow-[0_12px_30px_-16px_rgba(232,163,61,.8)]">
             <div className="flex items-center justify-between"><span className="font-bold text-[14px]">{w('تقييم جديد', 'New rating', 'نئی ریٹنگ')}</span><Stars value={s.cust.rating} size={15} /></div>
-            <div className="text-[12.5px] text-black/65 mt-1">{w(`${CUSTOMER.ar}: «قطعة ممتازة وتعامل راقٍ»`, `${CUSTOMER.en}: “Great part, great service”`)}</div>
+            <div className="text-[12.5px] text-black/65 mt-1">{w(`قيّمك ${CUSTOMER.ar} بـ ${s.cust.rating} من 5 نجوم`, `${CUSTOMER.en} rated you ${s.cust.rating} of 5 stars`, `${CUSTOMER.en} نے ${s.cust.rating}/5 ریٹنگ دی`)}</div>
           </motion.div>
         )}
       </AnimatePresence>
@@ -475,7 +467,7 @@ function SettingsTab() {
           <Row icon={Power} title={w('إغلاق مؤقت', 'Temporary closure', 'عارضی بندش')} sub={ws.paused ? w('لن تصلك طلبات جديدة', 'You won’t receive new requests', 'نئی درخواستیں نہیں آئیں گی') : w('أوقف استقبال الطلبات مؤقتاً', 'Pause incoming requests', 'درخواستیں روکیں')} right={<Toggle on={ws.paused} onClick={() => setWs({ paused: !ws.paused })} />} />
           <Row icon={Bell} title={w('الإشعارات', 'Notifications', 'اطلاعات')} sub={ws.notifOn ? w('مفعّلة', 'On', 'فعال') : w('مقفلة', 'Off', 'بند')} right={<Toggle on={ws.notifOn} onClick={() => setWs({ notifOn: !ws.notifOn, banner: ws.notifOn })} />} />
           <Row icon={Clock} title={w('ساعات العمل', 'Working hours', 'اوقات کار')} sub={w('السبت – الخميس · 7ص – 9م', 'Sat–Thu · 7AM – 9PM', 'ہفتہ – جمعرات')} right={<ChevronLeft size={16} className="text-black/30" />} />
-          <Row icon={MapPin} title={w('نطاق الطلبات', 'Request radius', 'دائرہ')} sub={w('المنطقة الصناعية · 15 كم', 'Industrial Area · 15 km', 'صنعتی علاقہ · 15 کلومیٹر')} right={<ChevronLeft size={16} className="text-black/30" />} />
+          <Row icon={Car} title={w('التخصصات والماركات', 'Specialties & makes', 'مہارت اور برانڈز')} sub={w('تويوتا · لكزس · نيسان — الإضاءة والهيكل', 'Toyota · Lexus · Nissan — Lighting & body', 'ٹویوٹا · لیکسس · نسان — لائٹس اور باڈی')} right={<ChevronLeft size={16} className="text-black/30" />} />
           <Row icon={Percent} title={w('شرائح العمولة', 'Commission tiers', 'کمیشن')} sub={s.tiers.map((t) => `${t.rate}%`).join(' · ')} right={null} />
         </div>
         <div className="bg-white rounded-3xl ring-1 ring-black/5"><Row icon={LogOut} title={<span className="text-red-600">{w('تسجيل الخروج', 'Log out', 'لاگ آؤٹ')}</span>} /></div>

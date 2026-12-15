@@ -206,7 +206,7 @@ export default function AdminDashboard() {
                     </td>
                     <td className="px-5 py-3 text-end">
                       {r.stale
-                        ? <button onClick={() => { realert(); adminToast(t('تم إعادة تنبيه 38 ورشة قريبة لطلب P-124', 'Re-alerted 38 nearby workshops for P-124')); }} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[12px] font-bold"><BellRing size={13} />{t('إعادة تنبيه الورش', 'Re-alert workshops')}</button>
+                        ? <button onClick={() => { realert(); adminToast(t('تم إعادة تنبيه ورش نيسان المتخصصة لطلب P-124', 'Re-alerted Nissan specialist workshops for P-124')); }} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[12px] font-bold"><BellRing size={13} />{t('إعادة تنبيه الورش', 'Re-alert workshops')}</button>
                         : <span className="text-[11.5px] text-black/40">{r.ago}</span>}
                     </td>
                   </motion.tr>
@@ -222,7 +222,7 @@ export default function AdminDashboard() {
                 <div className="mt-1 text-[13px] font-semibold text-red-900 leading-snug">{t('الورشة أبلغت أن العميل استلم القطعة — بانتظار التأكيد', 'Workshop reports customer picked up the part — awaiting confirmation')}</div>
                 <div className="mt-2 flex gap-2"><button onClick={() => adminToast(t('تم تأكيد الاستلام وإغلاق P-103', 'Pickup confirmed, P-103 closed'))} className="h-7 px-3 rounded-lg bg-red-600 text-white text-[11.5px] font-bold">{t('تأكيد', 'Confirm')}</button><button className="h-7 px-3 rounded-lg bg-white ring-1 ring-red-200 text-red-700 text-[11.5px] font-bold">{t('اتصال بالعميل', 'Call customer')}</button></div>
               </div>
-              {[[t('طلب استرداد: القطعة معيبة', 'Refund request: defective part'), 'P-109', t('خلال 2 س', 'due in 2h')], [t('ورشة جديدة بانتظار التوثيق', 'New workshop awaiting verification'), 'W-064', t('خلال 1 يوم', 'due in 1d')], [t('عرض مُبلّغ عنه: سعر غير منطقي', 'Flagged offer: unrealistic price'), 'O-1239', t('خلال 4 س', 'due in 4h')]].map(([a, id, due], i) => (
+              {[[t('ورشة جديدة بانتظار الموافقة', 'New workshop awaiting approval'), 'W-064', t('خلال 1 يوم', 'due in 1d')]].map(([a, id, due], i) => (
                 <div key={i} className="rounded-xl p-3 ring-1 ring-black/5">
                   <div className="flex items-center justify-between text-[11px]"><span className="font-[Inter] font-bold text-black/45">{id}</span><span className="text-black/45">{due}</span></div>
                   <div className="mt-0.5 text-[13px] font-semibold">{a}</div>
