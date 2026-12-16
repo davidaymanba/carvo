@@ -3,6 +3,7 @@ import {
   custGo, startWizard, pickMake, pickModel, pickYear, setQuery, pickPart, answer, addPhoto, toggleRegCard, wizNext,
   submitWizard, sendRequest, wsOpenRequest, wsForm, wsSubmitOffer, wsSetTab, setSort, openOffer, chooseOffer,
   payStart, payConfirm, reveal, wsPinPress, complete, setRating, sendRating, setCust, setWs, setView,
+  setCustField, submitRegistration,
 } from './store';
 
 const C = (ar, en) => ({ ar, en });
@@ -52,9 +53,20 @@ export const BEATS = [
     run: () => submitWizard(),
   },
   {
+    step: 0, dur: 3400,
+    caption: C('أول طلب له: يكتب اسمه، ويختار لغته، ويوافق على الشروط — والبريد اختياري', 'First request: he types his name, picks his language and accepts the terms — email is optional'),
+    run: () => {
+      if (get().cust.screen !== 'register') setCust({ screen: 'register' });
+      'محمد'.split('').forEach((_, i) => S(300 + i * 180, () => setCustField({ regName: 'محمد'.slice(0, i + 1) })));
+      S(1300, () => setCustField({ regLang: 'ar' }));
+      S(2000, () => setCustField({ consentTerms: true }));
+      S(2500, () => setCustField({ consentWa: true }));
+    },
+  },
+  {
     step: 1, dur: 3000,
     caption: C('خلال ثوانٍ يصل الطلب P-125 لكل ورش تويوتا المتخصصة — بدون اسم العميل أو رقمه', 'In seconds, request P-125 reaches every Toyota specialist workshop — without the customer’s name or number'),
-    run: () => sendRequest(),
+    run: () => (get().cust.registered ? sendRequest() : submitRegistration()),
   },
   {
     step: 2, dur: 4300,

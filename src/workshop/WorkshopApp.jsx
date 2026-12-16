@@ -3,14 +3,16 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Inbox, Tag, PackageCheck, History, Settings, Bell, BellOff, X, ChevronLeft, ChevronRight, Camera, AlertTriangle,
   Send, Check, Lock, Delete, Clock, Star, Wallet, Globe, Power, Percent, LogOut, Car, Image as ImageIcon,
-  CheckCircle2, XCircle, Info, Banknote, User, Ban, UserX, Hash,
+  CheckCircle2, XCircle, Info, Banknote, User, Ban, UserX, Hash, Languages, MapPin, LocateFixed, Upload, Search, FileText, Store,
 } from 'lucide-react';
 import {
   useStore, setWs, wsSetTab, wsOpenRequest, wsCloseRequest, wsForm, wsSetNotes, wsSubmitOffer, wsSetLang,
   wsPinPress, wsPinDel, wsUnlock, wsCloseSuccess, wsOpenSheet, wsCloseSheet, wsPickCancelReason, wsCancelDeal,
-  wsCancelNoShow, wsReportPickup, wsSkip48h, noShowReadyAt, WS_CANCEL_REASONS,
+  wsCancelNoShow, wsReportPickup, wsSkip48h, noShowReadyAt, WS_CANCEL_REASONS, partNoLooksLikePhone,
+  openWsReg, closeWsReg, wsRegSet, wsRegNext, wsRegLocate, wsRegErrors,
 } from '../lib/store';
-import { PART_TYPES, CONDITIONS, commission, tierIndex, fmt, fmt2, tx, CUSTOMER, QUESTIONS, PARTS } from '../lib/data';
+import { SPECIALTIES } from '../admin/adminData';
+import { MAKES, PART_TYPES, CONDITIONS, commission, tierIndex, fmt, fmt2, tx, CUSTOMER, QUESTIONS, PARTS } from '../lib/data';
 import { StatusBar, PhoneToast, PartArt, Toggle, Stars, useNow, hms, LogoMark } from '../ui/kit';
 
 const useW = () => {
@@ -96,6 +98,7 @@ export default function WorkshopApp() {
       </div>
       <SuccessOverlay />
       <WsSheet />
+      <WsRegister />
     </div>
   );
 }
@@ -192,7 +195,13 @@ function RequestDetail() {
       <div className="px-4 mt-2 flex flex-wrap gap-1.5 text-[11px]">
         <span className="bg-white rounded-md px-2 py-1 ring-1 ring-black/5">{det}</span>
         {live && s.cust.regCard && <span className="bg-white rounded-md px-2 py-1 ring-1 ring-black/5 flex items-center gap-1"><ImageIcon size={10} />{w('صورة الاستمارة مرفقة', 'Registration photo attached', 'رجسٹریشن کی تصویر منسلک')}</span>}
-        {live && s.cust.notes && <span className="bg-white rounded-md px-2 py-1 ring-1 ring-black/5">“{s.cust.notes}”</span>}
+        {live && s.cust.notes && (
+          <span className="bg-white rounded-md ps-2 pe-1 py-1 ring-1 ring-black/5 flex items-center gap-1.5">
+            <span>“{s.cust.notes}”</span>
+            <a href={`https://translate.google.com/?sl=auto&tl=${s.ws.lang}&text=${encodeURIComponent(s.cust.notes)}&op=translate`} target="_blank" rel="noopener noreferrer"
+              className="flex items-center gap-1 bg-[#E8F1FB] text-[#1D4F80] rounded px-1.5 py-0.5 font-bold"><Languages size={11} />{w('ترجم', 'Translate', 'ترجمہ')}</a>
+          </span>
+        )}
         <span className="bg-white rounded-md px-2 py-1 ring-1 ring-black/5 flex items-center gap-1"><Lock size={10} />{w('بيانات العميل مخفية', 'Customer details hidden', 'گاہک کی معلومات پوشیدہ')}</span>
       </div>
 
@@ -225,13 +234,14 @@ function RequestDetail() {
           </div>
           <Seg label={w('نوع القطعة', 'Part type', 'پرزے کی قسم')} value={f.type} onChange={(v) => wsForm({ type: v })} opts={Object.entries(PART_TYPES).map(([k, v]) => [k, w(v.ar, v.en, v.ur)])} />
           <Seg label={w('الحالة', 'Condition', 'حالت')} value={f.condition} onChange={(v) => wsForm({ condition: v })} opts={Object.entries(CONDITIONS).map(([k, v]) => [k, w(v.ar, v.en, v.ur)])} />
-          <Seg label={w('الضمان', 'Warranty', 'وارنٹی')} value={f.warranty} onChange={(v) => wsForm({ warranty: v })} opts={[[0, w('بدون', 'None', 'نہیں')], [7, w('7 أيام', '7 d', '7 دن')], [14, w('14 يوم', '14 d', '14 دن')], [30, w('30 يوم', '30 d', '30 دن')]]} />
+          <Seg label={w('الضمان', 'Warranty', 'وارنٹی')} value={f.warranty} onChange={(v) => wsForm({ warranty: v })} cols={3} opts={[[0, w('بدون', 'None', 'نہیں')], [3, w('3 أيام', '3 days', '3 دن')], [7, w('أسبوع', '1 week', 'ایک ہفتہ')], [14, w('أسبوعان', '2 weeks', 'دو ہفتے')], [30, w('شهر', '1 month', 'ایک مہینہ')], [90, w('3 أشهر', '3 months', '3 مہینے')]]} />
           <div className="mt-3 text-[12px] font-bold">{w('رقم القطعة (اختياري)', 'Part number (optional)', 'پارٹ نمبر (اختیاری)')}</div>
           <div className="mt-1 relative">
             <Hash size={14} className="absolute top-1/2 -translate-y-1/2 start-3 text-black/35" />
             <input dir="ltr" value={f.partNo} onChange={(e) => wsForm({ partNo: e.target.value.slice(0, 30) })} placeholder="81130-XXXXX"
-              className="w-full h-10 rounded-xl bg-[#F6F4F1] ring-1 ring-black/10 focus:ring-2 focus:ring-maroon outline-none ps-8 pe-3 text-[13px] font-[Inter]" />
+              className={`w-full h-10 rounded-xl bg-[#F6F4F1] ring-1 outline-none ps-8 pe-3 text-[13px] font-[Inter] ${partNoLooksLikePhone(f.partNo) ? 'ring-red-300' : 'ring-black/10 focus:ring-2 focus:ring-maroon'}`} />
           </div>
+          {partNoLooksLikePhone(f.partNo) && <div className="mt-1 flex items-center gap-1.5 text-[11.5px] text-red-600 font-bold"><AlertTriangle size={13} />{w('رقم القطعة لا يقبل رقم جوال', 'Part number cannot be a phone number', 'پارٹ نمبر فون نمبر نہیں ہو سکتا')}</div>}
           <div className="mt-3 flex items-center gap-2">
             {Array.from({ length: f.photos }).map((_, i) => <div key={i} className="w-11 h-11 rounded-lg overflow-hidden"><PartArt kind={art} variant={i + 1} className="w-full h-full" /></div>)}
             <button onClick={() => wsForm({ photos: Math.min(f.photos + 1, 5) })} className="w-11 h-11 rounded-lg border-2 border-dashed border-black/15 grid place-items-center text-black/40"><Camera size={16} /></button>
@@ -247,7 +257,7 @@ function RequestDetail() {
               </motion.div>
             )}
           </AnimatePresence>
-          <button disabled={!price} onClick={wsSubmitOffer} className="mt-3 w-full h-12 rounded-2xl bg-maroon text-white font-bold flex items-center justify-center gap-2 disabled:opacity-40 shadow-[0_10px_24px_-10px_rgba(138,21,56,.8)] active:scale-[.98] transition">
+          <button disabled={!price || partNoLooksLikePhone(f.partNo)} onClick={wsSubmitOffer} className="mt-3 w-full h-12 rounded-2xl bg-maroon text-white font-bold flex items-center justify-center gap-2 disabled:opacity-40 shadow-[0_10px_24px_-10px_rgba(138,21,56,.8)] active:scale-[.98] transition">
             <Send size={16} />{w('إرسال العرض', 'Send offer', 'پیشکش بھیجیں')}
           </button>
         </div>
@@ -256,11 +266,11 @@ function RequestDetail() {
   );
 }
 
-function Seg({ label, value, onChange, opts }) {
+function Seg({ label, value, onChange, opts, cols }) {
   return (
     <div className="mt-3">
       <div className="text-[12px] font-bold mb-1.5">{label}</div>
-      <div className="flex gap-1 bg-[#F0EEEA] rounded-xl p-1">
+      <div className={`${cols ? 'grid grid-cols-3' : 'flex'} gap-1 bg-[#F0EEEA] rounded-xl p-1`}>
         {opts.map(([k, l]) => (
           <button key={k} onClick={() => onChange(k)} className={`relative flex-1 h-8 rounded-lg text-[11px] font-bold px-1 leading-tight ${value === k ? 'text-ink' : 'text-black/45'}`}>
             {value === k && <motion.span layoutId={'seg' + label} className="absolute inset-0 bg-white rounded-lg shadow-sm" transition={{ type: 'spring', stiffness: 500, damping: 35 }} />}
@@ -350,7 +360,7 @@ function PrepTab() {
           <div className="flex items-center gap-2 font-bold">{d.status === 'noshow' ? <UserX size={18} className="text-black/60" /> : <Ban size={18} className="text-red-600" />}
             {d.status === 'noshow' ? w(`ألغيت الحجز ${d.reqId} لعدم الحضور`, `You cancelled ${d.reqId} — no-show`, `${d.reqId} منسوخ — گاہک نہیں آیا`) : w(`ألغيت الصفقة ${d.reqId}`, `You cancelled ${d.reqId}`, `آپ نے ${d.reqId} منسوخ کیا`)}</div>
           <div className="mt-2 text-[13px] text-black/65">{w('السبب:', 'Reason:', 'وجہ:')} <b>{w(d.reason.ar, d.reason.en, d.reason.ur)}</b></div>
-          <div className="mt-2 text-[12px] text-black/50">{d.status === 'noshow' ? w('تم إبلاغ العميل وإدارة CARVO · القطعة تعود لمخزونك', 'Customer and CARVO admin notified · part returns to your stock', 'گاہک اور CARVO کو اطلاع · پرزہ اسٹاک میں') : w('يُرد العربون للعميل · تم إبلاغ إدارة CARVO · القطعة تعود لمخزونك', 'Deposit refunded · CARVO admin notified · part returns to your stock', 'ڈپازٹ واپس · CARVO کو اطلاع · پرزہ اسٹاک میں')}</div>
+          <div className="mt-2 text-[12px] text-black/50">{d.status === 'noshow' ? w('يُرد العربون للعميل · تم إبلاغ العميل وإدارة CARVO · القطعة تعود لمخزونك', 'Deposit refunded · customer and CARVO admin notified · part returns to your stock', 'ڈپازٹ واپس · گاہک اور CARVO کو اطلاع') : w('يُرد العربون للعميل · تم إبلاغ إدارة CARVO · القطعة تعود لمخزونك', 'Deposit refunded · CARVO admin notified · part returns to your stock', 'ڈپازٹ واپس · CARVO کو اطلاع · پرزہ اسٹاک میں')}</div>
         </div>
       </div>
     );
@@ -521,6 +531,11 @@ function SettingsTab() {
           <Row icon={Percent} title={w('شرائح العمولة', 'Commission tiers', 'کمیشن')} sub={s.tiers.map((t) => `${t.rate}%`).join(' · ')} right={null} />
         </div>
         <div className="bg-white rounded-3xl ring-1 ring-black/5"><Row icon={LogOut} title={<span className="text-red-600">{w('تسجيل الخروج', 'Log out', 'لاگ آؤٹ')}</span>} /></div>
+        <button onClick={openWsReg} className="w-full bg-white rounded-3xl ring-1 ring-dashed ring-maroon/30 p-3 flex items-center gap-3 text-start">
+          <div className="w-9 h-9 rounded-xl bg-maroon-50 text-maroon grid place-items-center"><Store size={17} /></div>
+          <div className="flex-1"><div className="font-bold text-[13px]">{w('شاشة تسجيل ورشة جديدة', 'New workshop sign-up screen', 'نئی ورکشاپ رجسٹریشن')}</div><div className="text-[11.5px] text-black/45">{w('للعرض: كيف تسجّل ورشة نفسها', 'Demo: how a workshop signs itself up', 'ڈیمو')}</div></div>
+          <ChevronLeft size={16} className="text-black/30" />
+        </button>
       </div>
     </div>
   );
@@ -555,19 +570,19 @@ function WsSheet() {
     cancel: {
       icon: Ban, tone: 'text-red-600 bg-red-50',
       title: w(`إلغاء الصفقة ${d?.reqId}؟`, `Cancel deal ${d?.reqId}?`, `سودا ${d?.reqId} منسوخ کریں؟`),
-      warn: w('سيُرد العربون للعميل كاملاً وفوراً، ويُسجَّل الإلغاء في ملف ورشتك لدى إدارة CARVO.', 'The customer gets the full deposit back immediately, and the cancellation is logged on your workshop record with CARVO admin.', 'گاہک کو پورا ڈپازٹ فوراً واپس ملے گا اور منسوخی آپ کے ریکارڈ میں درج ہوگی۔'),
+      warn: w('سيُرد العربون للعميل، ويُحسب الإلغاء في سجلك', 'The deposit will be refunded to the customer, and the cancellation counts on your record', 'ڈپازٹ گاہک کو واپس ہوگا، اور منسوخی آپ کے ریکارڈ میں شمار ہوگی'),
       cta: w('تأكيد الإلغاء', 'Confirm cancellation', 'منسوخی کی تصدیق'), action: wsCancelDeal, needReason: true, danger: true,
     },
     noshow: {
       icon: UserX, tone: 'text-black/70 bg-black/5',
       title: w(`إلغاء ${d?.reqId} لعدم حضور العميل؟`, `Cancel ${d?.reqId} — customer no-show?`, `${d?.reqId} — گاہک نہیں آیا؟`),
-      warn: w(`مرّت ${s.timersCfg.showUpHours} ساعة على الحجز دون حضور العميل. سيُبلَّغ العميل وإدارة CARVO، وتعود القطعة لمخزونك.`, `${s.timersCfg.showUpHours} hours have passed without the customer showing up. The customer and CARVO admin will be notified and the part returns to your stock.`, `${s.timersCfg.showUpHours} گھنٹے گزر گئے۔ گاہک اور CARVO کو اطلاع دی جائے گی۔`),
+      warn: w('سيُرد العربون للعميل، ويُحسب الإلغاء في سجلك', 'The deposit will be refunded to the customer, and the cancellation counts on your record', 'ڈپازٹ گاہک کو واپس ہوگا، اور منسوخی آپ کے ریکارڈ میں شمار ہوگی'),
       cta: w('تأكيد الإلغاء', 'Confirm cancellation', 'منسوخی کی تصدیق'), action: wsCancelNoShow, danger: true,
     },
     picked: {
       icon: PackageCheck, tone: 'text-ink bg-black/5',
-      title: w('هل استلم العميل القطعة فعلاً؟', 'Did the customer really pick up the part?', 'کیا گاہک نے واقعی پرزہ لے لیا؟'),
-      warn: w('استخدم هذا الزر فقط إذا استلم العميل القطعة ولم يعطك الكود. سيصل للعميل إشعار بذلك، وتراجع إدارة CARVO البلاغ قبل إغلاق الصفقة.', "Only use this if the customer took the part without giving you the code. The customer will be notified, and CARVO admin reviews the report before closing the deal.", 'صرف اس صورت میں استعمال کریں جب گاہک نے کوڈ دیے بغیر پرزہ لیا ہو۔'),
+      title: w('هل سلّمت القطعة فعلاً بدون كود؟', 'Did you really hand over the part without the code?', 'کیا آپ نے واقعی کوڈ کے بغیر پرزہ دے دیا؟'),
+      warn: w('ستتواصل الإدارة مع العميل للتأكد', 'CARVO admin will contact the customer to confirm', 'انتظامیہ تصدیق کے لیے گاہک سے رابطہ کرے گی'),
       cta: w('نعم، استلم القطعة', 'Yes, picked up', 'ہاں، لے لیا'), action: wsReportPickup,
     },
   }[ws.sheet] || {};
@@ -603,5 +618,180 @@ function WsSheet() {
         </motion.div>
       )}
     </AnimatePresence>
+  );
+}
+
+// ------------------------------------------------------------------
+// 3.2: workshop self-registration (4 short steps)
+// ------------------------------------------------------------------
+// top-level so inputs keep focus while typing
+function In({ k, label, opt, dir, type = 'text', ph, err, hint }) {
+  const { s, w } = useW();
+  const r = s.wsReg;
+  const errs = r.status ? {} : wsRegErrors(r);
+  const E = (x) => r.tried && errs[x];
+  return (
+    <div className="mt-3">
+      <div className="text-[12px] font-bold mb-1">{label}{opt ? <span className="text-black/40 font-semibold"> ({w('اختياري', 'optional', 'اختیاری')})</span> : <span className="text-red-600"> *</span>}</div>
+      <input type={type} dir={dir} value={r[k]} onChange={(e) => wsRegSet({ [k]: e.target.value })} placeholder={ph}
+        className={`w-full h-10 rounded-xl bg-white ring-1 outline-none px-3 text-[13px] ${E(k) ? 'ring-red-300' : 'ring-black/10 focus:ring-2 focus:ring-maroon'}`} />
+      {E(k) && err && <div className="mt-1 text-[11px] text-red-600 font-bold">{typeof err === 'function' ? err(errs[k]) : err}</div>}
+      {hint && <div className="mt-1 text-[11px] text-black/45">{hint}</div>}
+    </div>
+  );
+}
+const MAKE_SPEC = (m) => m.origin; // jp/kr/us/eu/cn — matches SPECIALTIES ids
+function WsRegister() {
+  const { s, w, rtl } = useW();
+  const r = s.wsReg;
+  if (!r) return null;
+  const errs = r.status ? {} : wsRegErrors(r);
+  const E = (k) => r.tried && errs[k];
+  const L3 = (o) => w(o.ar, o.en, o.ur);
+  const titles = [w('المنشأة والسجل التجاري', 'Business & CR', 'کاروبار اور رجسٹریشن'), w('الموقع والتواصل', 'Location & contact', 'مقام اور رابطہ'), w('التخصصات والماركات', 'Specialties & makes', 'مہارت اور برانڈز'), w('اللغة والحساب', 'Language & account', 'زبان اور اکاؤنٹ')];
+  const toggleSpec = (id) => wsRegSet((x) => {
+    const on = x.specialties.includes(id);
+    const specialties = on ? x.specialties.filter((v) => v !== id) : [...x.specialties, id];
+    const makes = on ? x.makes.filter((m) => MAKE_SPEC(MAKES.find((mm) => mm.id === m)) !== id) : x.makes;
+    return { specialties, makes };
+  });
+  const shownMakes = MAKES.filter((m) => (r.specialties.includes(m.origin)) && (!r.makeQuery || (m.ar + m.en).toLowerCase().includes(r.makeQuery.toLowerCase())));
+  return (
+    <motion.div initial={{ x: rtl ? '-100%' : '100%' }} animate={{ x: 0 }} className="absolute inset-0 z-50 bg-[#F3F2F0] flex flex-col">
+      <div className="bg-ink text-white pt-[54px] pb-3 px-4 shrink-0">
+        <div className="flex items-center gap-2">
+          <button onClick={() => (r.step && !r.status ? wsRegSet({ step: r.step - 1, tried: false }) : closeWsReg())} className="w-8 h-8 rounded-full bg-white/10 grid place-items-center">{rtl ? <ChevronRight size={17} /> : <ChevronLeft size={17} />}</button>
+          <div className="flex-1"><div className="font-bold text-[15px]">{w('تسجيل ورشة جديدة', 'Register a workshop', 'ورکشاپ رجسٹر کریں')}</div>{!r.status && <div className="text-[11.5px] text-white/55">{w('الخطوة', 'Step', 'مرحلہ')} {r.step + 1}/4 · {titles[r.step]}</div>}</div>
+        </div>
+        {!r.status && <div className="mt-2.5 flex gap-1">{titles.map((_, i) => <div key={i} className={`h-1 flex-1 rounded-full ${i <= r.step ? 'bg-maroon-400 bg-[#E05A82]' : 'bg-white/15'}`} />)}</div>}
+      </div>
+      <div className="flex-1 overflow-y-auto no-scrollbar px-4 pb-28">
+        {r.status ? (
+          <div className="pt-10 text-center">
+            <div className={`w-16 h-16 rounded-3xl mx-auto grid place-items-center ${r.status === 'active' ? 'bg-ok text-white' : 'bg-warn/20 text-[#9A6410]'}`}>{r.status === 'active' ? <Check size={30} /> : <Clock size={30} />}</div>
+            <div className="mt-4 font-bold text-[18px]">{r.status === 'active' ? w('تم تفعيل ورشتك ✓', 'Your workshop is active ✓', 'ورکشاپ فعال ✓') : r.status === 'pending' ? w('طلبك قيد المراجعة', 'Your sign-up is under review', 'زیر جائزہ') : w('حالة الحساب: ', 'Account status: ', 'حالت: ') + r.status}</div>
+            <div className="mt-1.5 text-[12.5px] text-black/55 leading-relaxed px-4">{r.status === 'pending' ? w('ستراجع إدارة CARVO سجلك التجاري وتوافق على الورشة، ويصلك إشعار عند القبول.', 'CARVO admin will review your CR and approve the workshop. You will be notified.', 'CARVO انتظامیہ منظوری دے گی۔') : w('ستبدأ الطلبات المطابقة لتخصصك بالوصول.', 'Matching requests will start arriving.', 'درخواستیں آنا شروع ہوں گی۔')}</div>
+            <div className="mt-2 text-[11px] font-[Inter] text-black/40">{r.id}</div>
+            <div className="mt-5 mx-2 bg-white rounded-2xl p-3 ring-1 ring-black/5 text-start text-[12px] leading-relaxed">
+              <div className="font-bold mb-1">{w('خطوة أخيرة', 'One last step', 'آخری مرحلہ')}</div>
+              {w('أضف الموقع لشاشة جوالك، واسمح بالإشعارات حتى تصلك الطلبات فوراً.', 'Add the site to your home screen and allow notifications so requests reach you instantly.', 'سائٹ کو ہوم اسکرین پر شامل کریں اور اطلاعات کی اجازت دیں۔')}
+            </div>
+          </div>
+        ) : r.step === 0 ? (
+          <>
+            <In k="name" label={w('اسم المنشأة التجاري', 'Trade name', 'تجارتی نام')} err={w('مطلوب', 'Required', 'ضروری')} />
+            <In k="owner" label={w('اسم المالك أو المسؤول', 'Owner / manager name', 'مالک کا نام')} err={w('مطلوب', 'Required', 'ضروری')} />
+            <In k="cr" label={w('رقم السجل التجاري', 'Commercial registration no.', 'تجارتی رجسٹریشن نمبر')} dir="ltr" ph="123456"
+              err={(e) => (e === 'taken' ? w('رقم السجل مسجّل لورشة أخرى', 'This CR is already registered', 'یہ نمبر پہلے سے رجسٹرڈ ہے') : w('أرقام فقط', 'Digits only', 'صرف ہندسے'))} />
+            <div className="mt-3">
+              <div className="text-[12px] font-bold mb-1">{w('صورة السجل التجاري', 'CR document', 'رجسٹریشن کی تصویر')}<span className="text-red-600"> *</span></div>
+              <button onClick={() => wsRegSet({ crFile: !r.crFile })} className={`w-full rounded-xl p-3 flex items-center gap-3 text-start ${r.crFile ? 'bg-ok/5 ring-2 ring-ok/40' : E('crFile') ? 'bg-white ring-1 ring-red-300 border border-dashed' : 'bg-white border-2 border-dashed border-black/15'}`}>
+                {r.crFile ? <FileText size={20} className="text-ok" /> : <Upload size={20} className="text-black/40" />}
+                <div className="flex-1 text-[12.5px] font-semibold">{r.crFile ? 'CR-scan.pdf · 1.4 MB' : w('ارفع صورة أو PDF (حتى 10 ميغابايت)', 'Upload an image or PDF (up to 10 MB)', 'تصویر یا PDF (10MB تک)')}</div>
+                {r.crFile && <Check size={16} className="text-ok" />}
+              </button>
+            </div>
+            <In k="crExpiry" type="date" dir="ltr" label={w('تاريخ انتهاء السجل', 'CR expiry date', 'میعاد ختم ہونے کی تاریخ')} err={w('مطلوب', 'Required', 'ضروری')} />
+          </>
+        ) : r.step === 1 ? (
+          <>
+            <div className="mt-3 text-[12px] font-bold mb-1">{w('موقع الكراج', 'Garage location', 'گیراج کا مقام')}<span className="text-red-600"> *</span></div>
+            <button onClick={wsRegLocate} className={`w-full h-11 rounded-xl font-bold text-[13px] flex items-center justify-center gap-2 ${r.loc ? 'bg-ok/10 text-ok ring-1 ring-ok/30' : 'bg-ink text-white'}`}>
+              {r.locating ? <span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" /> : <LocateFixed size={16} />}
+              {r.loc ? w('تم حفظ الموقع ✓', 'Location saved ✓', 'مقام محفوظ ✓') : w('استخدم موقعي الحالي', 'Use my current location', 'میرا موجودہ مقام')}
+            </button>
+            {r.loc && <div className="mt-1 text-[11px] text-black/45 font-[Inter]" dir="ltr">{r.loc.lat}, {r.loc.lng}{r.loc.demo ? ' (demo)' : ''}</div>}
+            <div className="text-[11px] text-black/45 mt-1">{w('اضغط الزر وأنت داخل الكراج', 'Press it while you are inside the garage', 'گیراج کے اندر دبائیں')}</div>
+            <div className="my-2 text-center text-[11px] text-black/40">{w('أو', 'or', 'یا')}</div>
+            <In k="mapsUrl" opt label={w('رابط موقع الكراج من خرائط جوجل', 'Google Maps link to the garage', 'گوگل میپس لنک')} dir="ltr" ph="https://maps.app.goo.gl/…"
+              err={w('الصق رابطاً من خرائط جوجل، أو استخدم موقعك الحالي', 'Paste a Google Maps link, or use your current location', 'گوگل میپس لنک یا موجودہ مقام')} />
+            {E('loc') && !r.mapsUrl && <div className="mt-1 text-[11px] text-red-600 font-bold">{w('حدّد موقع الكراج بإحدى الطريقتين', 'Set the garage location with one of the two options', 'مقام مقرر کریں')}</div>}
+            <div className="mt-3 text-[12px] font-bold">{w('العنوان الوطني', 'National address', 'قومی پتہ')} <span className="text-black/40 font-semibold">({w('اختياري', 'optional', 'اختیاری')})</span></div>
+            <div className="mt-1 grid grid-cols-3 gap-1.5" dir="ltr">
+              {[['zone', w('منطقة', 'Zone', 'زون')], ['street', w('شارع', 'Street', 'گلی')], ['building', w('مبنى', 'Building', 'عمارت')]].map(([k, l]) => (
+                <input key={k} value={r[k]} onChange={(e) => wsRegSet({ [k]: e.target.value.replace(/\D/g, '').slice(0, 4) })} placeholder={l} inputMode="numeric" className="h-10 rounded-xl bg-white ring-1 ring-black/10 outline-none px-2 text-[13px] text-center font-[Inter]" />
+              ))}
+            </div>
+            <In k="phone" dir="ltr" label={w('رقم الاتصال', 'Contact number', 'رابطہ نمبر')} ph="+974 …" err={w('رقم غير صحيح', 'Invalid number', 'غلط نمبر')} />
+            <In k="whatsapp" opt dir="ltr" label={w('الواتساب (إذا كان مختلفاً)', 'WhatsApp (if different)', 'واٹس ایپ (اگر مختلف ہو)')} ph="+974 …" />
+            <In k="email" opt dir="ltr" type="email" label={w('البريد الإلكتروني', 'Email', 'ای میل')} err={w('صيغة البريد غير صحيحة', 'Invalid email', 'غلط ای میل')} />
+            <In k="hours" label={w('ساعات الدوام', 'Working hours', 'اوقات کار')} hint={w('تظهر للعميل بعد دفع العربون', 'Shown to the customer after the deposit', 'ڈپازٹ کے بعد گاہک کو نظر آئیں گے')} />
+            <In k="dayOff" label={w('أيام الإجازة', 'Days off', 'چھٹی کے دن')} />
+          </>
+        ) : r.step === 2 ? (
+          <>
+            <div className="mt-3 text-[12px] font-bold mb-1.5">{w('التخصصات', 'Specialties', 'مہارت')}<span className="text-red-600"> *</span> <span className="text-black/40 font-semibold">({w('واحد أو أكثر', 'one or more', 'ایک یا زیادہ')})</span></div>
+            <div className={`grid grid-cols-3 gap-1.5 ${E('specialties') ? 'ring-1 ring-red-300 rounded-xl p-1' : ''}`}>
+              {SPECIALTIES.map((sp) => {
+                const on = r.specialties.includes(sp.id);
+                return (
+                  <button key={sp.id} onClick={() => toggleSpec(sp.id)} className={`h-10 rounded-xl text-[12.5px] font-bold flex items-center justify-center gap-1.5 ${on ? 'bg-maroon text-white' : 'bg-white ring-1 ring-black/10'}`}>
+                    <span className={`w-4 h-4 rounded grid place-items-center ${on ? 'bg-white text-maroon' : 'ring-1 ring-black/25'}`}>{on && <Check size={11} strokeWidth={3} />}</span>{L3(sp)}
+                  </button>
+                );
+              })}
+            </div>
+            {r.specialties.includes('general') && <div className="mt-1.5 text-[11px] text-black/50">{w('«عام» يشمل كل الماركات، والطلبات بماركة «أخرى»', '“General” covers every make, plus “Other” makes', '«عام» تمام برانڈز')}</div>}
+            {r.specialties.filter((x) => x !== 'general').length > 0 && (
+              <>
+                <div className="mt-4 text-[12px] font-bold mb-1.5">{w('الماركات', 'Makes', 'برانڈز')}<span className="text-red-600"> *</span></div>
+                <div className="relative"><Search size={14} className="absolute top-1/2 -translate-y-1/2 start-3 text-black/35" />
+                  <input value={r.makeQuery} onChange={(e) => wsRegSet({ makeQuery: e.target.value })} placeholder={w('ابحث عن ماركة', 'Search makes', 'برانڈ تلاش کریں')} className="w-full h-10 rounded-xl bg-white ring-1 ring-black/10 outline-none ps-8 pe-3 text-[13px]" /></div>
+                {r.specialties.filter((x) => x !== 'general').map((sp) => {
+                  const list = shownMakes.filter((m) => m.origin === sp);
+                  const all = MAKES.filter((m) => m.origin === sp).map((m) => m.id);
+                  const allOn = all.every((id) => r.makes.includes(id));
+                  return (
+                    <div key={sp} className="mt-2.5 bg-white rounded-2xl ring-1 ring-black/5 p-2.5">
+                      <div className="flex items-center justify-between mb-1.5"><span className="text-[12px] font-bold">{L3(SPECIALTIES.find((x) => x.id === sp))}</span>
+                        <button onClick={() => wsRegSet((x) => ({ makes: allOn ? x.makes.filter((m) => !all.includes(m)) : [...new Set([...x.makes, ...all])] }))} className="text-[11.5px] font-bold text-maroon">{allOn ? w('إلغاء الكل', 'Clear all', 'سب ہٹائیں') : w('تحديد الكل', 'Select all', 'سب منتخب کریں')}</button></div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {list.map((m) => {
+                          const on = r.makes.includes(m.id);
+                          return <button key={m.id} onClick={() => wsRegSet((x) => ({ makes: on ? x.makes.filter((v) => v !== m.id) : [...x.makes, m.id] }))} className={`h-8 px-2.5 rounded-lg text-[12px] font-semibold ${on ? 'bg-maroon-50 ring-2 ring-maroon text-maroon' : 'bg-[#F6F4F1] ring-1 ring-black/10'}`}>{w(m.ar, m.en, m.en)}</button>;
+                        })}
+                        {list.length === 0 && <span className="text-[11.5px] text-black/40">{w('لا نتائج', 'No results', 'کوئی نتیجہ نہیں')}</span>}
+                      </div>
+                    </div>
+                  );
+                })}
+                {E('makes') && <div className="mt-1 text-[11px] text-red-600 font-bold">{w('اختر ماركة واحدة على الأقل', 'Pick at least one make', 'کم از کم ایک برانڈ')}</div>}
+              </>
+            )}
+          </>
+        ) : (
+          <>
+            <div className="mt-3 text-[12px] font-bold mb-1.5">{w('لغة شاشات الورشة', 'Workshop screen language', 'ورکشاپ اسکرین کی زبان')}<span className="text-red-600"> *</span></div>
+            <div className="flex gap-1 bg-[#E9E7E3] rounded-xl p-1">
+              {[['ar', 'العربية'], ['en', 'English'], ['ur', 'اردو']].map(([k, l]) => <button key={k} onClick={() => wsRegSet({ lang: k })} className={`flex-1 h-9 rounded-lg text-[13px] font-bold ${r.lang === k ? 'bg-white shadow-sm' : 'text-black/45'}`}>{l}</button>)}
+            </div>
+            <div className="mt-1 text-[11px] text-black/45">{w('تحدد لغة الشاشات فقط — رسائل الواتساب بالعربية وتحتها الإنجليزية', 'Sets the screen language only — WhatsApp messages are Arabic with English below', 'صرف اسکرین کی زبان')}</div>
+            <div className="mt-3 text-[12px] font-bold mb-1">{w('صورة واجهة الورشة', 'Storefront photo', 'دکان کی تصویر')} <span className="text-black/40 font-semibold">({w('اختياري', 'optional', 'اختیاری')})</span></div>
+            <button onClick={() => wsRegSet({ storefront: !r.storefront })} className={`w-full h-11 rounded-xl text-[12.5px] font-semibold flex items-center justify-center gap-2 ${r.storefront ? 'bg-ok/5 ring-1 ring-ok/30 text-ok' : 'bg-white border-2 border-dashed border-black/15 text-black/55'}`}>{r.storefront ? <><Check size={15} />storefront.jpg</> : <><Camera size={15} />{w('إضافة صورة', 'Add photo', 'تصویر شامل کریں')}</>}</button>
+            <In k="loginPhone" dir="ltr" label={w('رقم الجوال لتسجيل الدخول', 'Mobile number for login', 'لاگ ان موبائل نمبر')} ph="+974 …"
+              err={(e) => (e === 'taken' ? w('هذا الرقم مسجّل بدور آخر — استخدم رقماً غيره', 'This number is registered to another role', 'یہ نمبر کسی اور کردار سے رجسٹرڈ ہے') : w('رقم غير صحيح', 'Invalid number', 'غلط نمبر'))} />
+            <In k="password" type="password" dir="ltr" label={w('كلمة المرور', 'Password', 'پاس ورڈ')} err={w('8 أحرف على الأقل', 'At least 8 characters', 'کم از کم 8 حروف')} />
+            <div className={`mt-3 bg-white rounded-2xl p-3 ring-1 text-[12px] leading-relaxed ${E('agreement') ? 'ring-red-300' : 'ring-black/5'}`}>
+              <div className="font-bold mb-1">{w('اتفاقية التعاون', 'Cooperation agreement', 'تعاون کا معاہدہ')}</div>
+              <ul className="list-disc ps-4 text-black/60 space-y-0.5">
+                <li>{w('العمولة يدفعها العميل للمنصة عربوناً، ولا تدفع الورشة شيئاً', 'The commission is paid by the customer as a deposit; the workshop pays nothing', 'کمیشن گاہک ڈپازٹ میں ادا کرتا ہے')}</li>
+                <li>{w('تستلم الورشة الباقي نقداً من العميل في الكراج', 'The workshop collects the balance in cash at the garage', 'باقی رقم نقد وصول کریں')}</li>
+                <li>{w('لا تطلب الورشة من العميل أكثر من الباقي المكتوب', 'Never ask the customer for more than the stated balance', 'لکھی ہوئی رقم سے زیادہ نہ مانگیں')}</li>
+                <li>{w('شروط الإيقاف: تكرار الشكاوى أو الإلغاء أو طلب أكثر من الباقي', 'Suspension: repeated complaints, cancellations or overcharging', 'معطلی کی شرائط')}</li>
+              </ul>
+              <button onClick={() => wsRegSet({ agreement: !r.agreement })} className="mt-2 flex items-center gap-2 font-bold">
+                <span className={`w-5 h-5 rounded-md grid place-items-center ring-2 ${r.agreement ? 'bg-maroon ring-maroon text-white' : 'ring-black/20'}`}>{r.agreement && <Check size={13} strokeWidth={3} />}</span>
+                {w('أوافق على اتفاقية التعاون', 'I accept the cooperation agreement', 'میں معاہدہ قبول کرتا ہوں')}<span className="text-red-600">*</span>
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+      <div className="absolute bottom-0 inset-x-0 px-4 pt-3 pb-7 bg-gradient-to-t from-[#F3F2F0] via-[#F3F2F0] to-transparent">
+        {r.status
+          ? <button onClick={closeWsReg} className="w-full h-12 rounded-2xl bg-ink text-white font-bold">{w('تم', 'Done', 'ٹھیک ہے')}</button>
+          : <button onClick={wsRegNext} className="w-full h-12 rounded-2xl bg-maroon text-white font-bold">{r.step < 3 ? w('التالي', 'Next', 'اگلا') : w('إرسال التسجيل', 'Submit sign-up', 'رجسٹریشن بھیجیں')}</button>}
+      </div>
+    </motion.div>
   );
 }

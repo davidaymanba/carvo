@@ -116,6 +116,7 @@ export const WORKSHOPS = {
     addr: { ar: 'المنطقة الصناعية، شارع 24', en: 'Industrial Area, Street 24' },
     hours: { ar: 'السبت – الخميس · 7:00 ص – 9:00 م', en: 'Sat – Thu · 7:00 AM – 9:00 PM' },
     phone: '+974 4460 2481', cr: '000000', // placeholder CR for the demo
+    mapsUrl: 'https://maps.google.com/?q=25.2048,51.4426',
   },
   gulf: { ar: 'تشليح الخليج', en: 'Gulf Scrapyard', addr: { ar: 'المنطقة الصناعية، شارع 41', en: 'Industrial Area, St 41' } },
   wakra: { ar: 'تشليح الوكرة الحديث', en: 'Al Wakra Modern', addr: { ar: 'الوكرة، المنطقة الحرفية', en: 'Al Wakra Crafts Area' } },

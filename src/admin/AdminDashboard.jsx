@@ -7,7 +7,8 @@ import {
   Target, Timer, ShoppingCart, ThumbsDown, Banknote, Wallet, Store, Repeat, LogOut, BellRing, AlertTriangle,
   ArrowUpRight, ArrowDownRight, Clock, Settings2, Receipt, RotateCcw, CreditCard, CheckCircle2, Table2,
 } from 'lucide-react';
-import { useStore, setTier, setTimerCfg, realert, adminToast, dealAmounts, adminConfirmPickup } from '../lib/store';
+import { useStore, setTier, setTimerCfg, realert, adminToast, dealAmounts, setManualApproval, adminTab } from '../lib/store';
+import { AdminNav, AdminScreen, AdminDrawer, PickupDecision, exportCSV } from './AdminScreens';
 import { fmt, fmt2, commission, tx } from '../lib/data';
 
 const C_REQ = '#A8244C';
@@ -116,16 +117,15 @@ export default function AdminDashboard() {
         <div className="flex items-end justify-between">
           <div>
             <div className="text-[13px] text-black/45">{t('لوحة الإدارة · الدوحة', 'Admin · Doha')}</div>
-            <h1 className="text-[26px] font-bold mt-0.5">{t('نظرة عامة على السوق', 'Marketplace overview')}</h1>
+            <h1 className="text-[26px] font-bold mt-0.5">{{ overview: t('نظرة عامة على السوق', 'Marketplace overview'), requests: t('الطلبات', 'Requests'), customers: t('العملاء', 'Customers'), workshops: t('الورش', 'Workshops'), offers: t('العروض', 'Offers'), complaints: t('الشكاوى', 'Complaints'), accounts: t('حسابات الإدارة والإشعارات', 'Admin accounts & notifications'), activity: t('سجل الأنشطة', 'Activity log') }[s.admin.tab]}</h1>
           </div>
           <div className="flex items-center gap-2">
             <span className="flex items-center gap-1.5 text-[12px] font-bold text-emerald-700 bg-emerald-50 ring-1 ring-emerald-200 rounded-full px-3 py-1.5"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />{t('مباشر', 'Live')}</span>
-            <div className="flex bg-white ring-1 ring-black/10 rounded-xl p-1 text-[12.5px] font-semibold">
-              {[t('7 أيام', '7d'), t('آخر 30 يوماً', 'Last 30 days'), t('90 يوماً', '90d')].map((l, i) => <span key={i} className={`px-3 py-1.5 rounded-lg ${i === 1 ? 'bg-ink text-white' : 'text-black/50'}`}>{l}</span>)}
-            </div>
           </div>
         </div>
 
+        <AdminNav />
+        {s.admin.tab !== 'overview' ? <AdminScreen /> : (<>
         {/* KPIs */}
         <div className="mt-6 grid grid-cols-3 xl:grid-cols-9 gap-3">
           {kpis.map(([I, label, v, delta, good, sub], i) => (
@@ -221,20 +221,16 @@ export default function AdminDashboard() {
             <div className="px-4 pb-4 space-y-2.5">
               <AnimatePresence initial={false}>
                 {s.ws.deal?.pickupReported && live?.status === 'confirmed' && (
-                  <motion.div key="pick" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="rounded-xl p-3 bg-sky-50 ring-1 ring-sky-200">
-                    <div className="flex items-center justify-between text-[11px]"><span className="font-[Inter] font-bold text-sky-800">{live.id} · LIVE</span><span className="text-sky-700">{t('الآن', 'now')}</span></div>
-                    <div className="mt-1 text-[13px] font-semibold text-sky-950 leading-snug">{t('الورشة أبلغت أن العميل استلم القطعة — بانتظار التأكيد', 'Workshop reports customer picked up the part — awaiting confirmation')}</div>
-                    <div className="mt-2 flex gap-2"><button onClick={adminConfirmPickup} className="h-7 px-3 rounded-lg bg-sky-700 text-white text-[11.5px] font-bold">{t('تأكيد', 'Confirm')}</button></div>
-                  </motion.div>
+                  <motion.div key="pick" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}><PickupDecision compact /></motion.div>
                 )}
                 {s.cancellations.map((c) => (
                   <motion.div key={'x' + c.id + c.at} initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} className="rounded-xl p-3 bg-amber-50 ring-1 ring-amber-200">
                     <div className="flex items-center justify-between text-[11px]"><span className="font-[Inter] font-bold text-amber-800">{c.id}</span><span className="text-amber-700">{t('تنبيه إلغاء', 'Cancellation alert')}</span></div>
-                    <div className="mt-1 text-[13px] font-semibold text-amber-950 leading-snug">{c.by === 'noshow' ? t('ألغت الورشة الحجز لعدم حضور العميل', 'Workshop cancelled — customer no-show') : t('ألغت الورشة الصفقة', 'Workshop cancelled the deal')} · {L(c.reason)}</div>
+                    <div className="mt-1 text-[13px] font-semibold text-amber-950 leading-snug">{{ noshow: t('ألغت الورشة الحجز لعدم حضور العميل', 'Workshop cancelled — customer no-show'), workshop: t('ألغت الورشة الصفقة', 'Workshop cancelled the deal'), customer: t('ألغى العميل الصفقة', 'Customer cancelled the deal'), admin: t('ألغت الإدارة الصفقة', 'Admin cancelled the deal') }[c.by]} · {L(c.reason)}</div>
                   </motion.div>
                 ))}
-                {s.complaints.map((c) => (
-                  <motion.div key={c.id} initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} className="rounded-xl p-3 bg-maroon-50 ring-1 ring-maroon/20">
+                {s.complaints.filter((c) => c.st !== 'closed').map((c) => (
+                  <motion.div key={c.id} onClick={() => adminTab('complaints')} initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} className="rounded-xl p-3 bg-maroon-50 ring-1 ring-maroon/20 cursor-pointer hover:ring-maroon/40">
                     <div className="flex items-center justify-between text-[11px]"><span className="font-[Inter] font-bold text-maroon">{c.id} · {c.reqId}</span><span className="text-maroon/70">{t('شكوى جديدة', 'New complaint')}</span></div>
                     <div className="mt-1 text-[13px] font-semibold leading-snug">{L(c.reason)}</div>
                     {c.text && <div className="mt-0.5 text-[12px] text-black/55">«{c.text}»</div>}
@@ -246,11 +242,11 @@ export default function AdminDashboard() {
                 <div className="mt-1 text-[13px] font-semibold text-red-900 leading-snug">{t('الورشة أبلغت أن العميل استلم القطعة — بانتظار التأكيد', 'Workshop reports customer picked up the part — awaiting confirmation')}</div>
                 <div className="mt-2 flex gap-2"><button onClick={() => adminToast(t('تم تأكيد الاستلام وإغلاق P-103', 'Pickup confirmed, P-103 closed'))} className="h-7 px-3 rounded-lg bg-red-600 text-white text-[11.5px] font-bold">{t('تأكيد', 'Confirm')}</button><button className="h-7 px-3 rounded-lg bg-white ring-1 ring-red-200 text-red-700 text-[11.5px] font-bold">{t('اتصال بالعميل', 'Call customer')}</button></div>
               </div>
-              {[[t('ورشة جديدة بانتظار الموافقة', 'New workshop awaiting approval'), 'W-064', t('خلال 1 يوم', 'due in 1d')]].map(([a, id, due], i) => (
-                <div key={i} className="rounded-xl p-3 ring-1 ring-black/5">
-                  <div className="flex items-center justify-between text-[11px]"><span className="font-[Inter] font-bold text-black/45">{id}</span><span className="text-black/45">{due}</span></div>
-                  <div className="mt-0.5 text-[13px] font-semibold">{a}</div>
-                </div>
+              {s.admin.workshops.filter((w) => w.status === 'pending' || w.newDoc).map((w) => (
+                <button key={w.id} onClick={() => adminTab('workshops')} className="block w-full text-start rounded-xl p-3 ring-1 ring-black/5 hover:ring-black/15">
+                  <div className="flex items-center justify-between text-[11px]"><span className="font-[Inter] font-bold text-black/45">{w.id}</span><span className="text-black/45">{w.status === 'pending' ? t('ورشة جديدة', 'New workshop') : t('مستند جديد', 'New document')}</span></div>
+                  <div className="mt-0.5 text-[13px] font-semibold">{w.status === 'pending' ? t('ورشة جديدة بانتظار الموافقة', 'New workshop awaiting approval') : t('سجل تجاري مجدّد بانتظار المراجعة', 'Renewed CR awaiting review')} · {w[s.lang]}</div>
+                </button>
               ))}
             </div>
           </Card>
@@ -269,7 +265,8 @@ export default function AdminDashboard() {
               ))}
             </div>
             <div className="px-5 py-4">
-              <div className="text-[12.5px] font-bold text-black/55 mb-2">{t('سجل المعاملات', 'Transactions ledger')}</div>
+              <div className="flex items-center justify-between mb-2"><div className="text-[12.5px] font-bold text-black/55">{t('سجل المعاملات', 'Transactions ledger')}</div>
+                <button onClick={() => exportCSV('carvo-ledger', [t('النوع', 'Type'), t('المرجع', 'Reference'), t('المبلغ', 'Amount'), t('الوقت', 'Time')], ledger.map(([type, id, amt, time]) => [ledgerMeta[type][0], id, amt, time]))} className="h-7 px-2.5 rounded-lg bg-emerald-700 text-white text-[11.5px] font-bold flex items-center gap-1"><Table2 size={12} />{t('تصدير إكسل', 'Export to Excel')}</button></div>
               <div className="divide-y divide-black/5 ring-1 ring-black/5 rounded-xl overflow-hidden">
                 <AnimatePresence initial={false}>
                   {ledger.map(([type, id, amt, time], i) => {
@@ -311,11 +308,18 @@ export default function AdminDashboard() {
                   </div>
                 ))}
               </div>
+              <div className="text-[12.5px] font-bold text-black/55 mt-5 mb-2">{t('الورش الجديدة', 'New workshops')}</div>
+              <button onClick={() => setManualApproval(!s.admin.manualApproval)} className="w-full flex items-center justify-between gap-3 text-[12.5px] text-start">
+                <span><span className="font-semibold block">{t('الموافقة اليدوية على الورش الجديدة', 'Manual approval of new workshops')}</span><span className="text-[11px] text-black/45">{s.admin.manualApproval ? t('الورشة الجديدة «قيد المراجعة» حتى توافق الإدارة', 'New workshops stay “Under review” until approved') : t('الورشة الجديدة تنشط فور التسجيل', 'New workshops go live on sign-up')}</span></span>
+                <span className={`shrink-0 w-10 h-6 rounded-full p-0.5 transition ${s.admin.manualApproval ? 'bg-maroon' : 'bg-black/20'}`}><span className={`block w-5 h-5 rounded-full bg-white shadow transition ${s.admin.manualApproval ? (rtl ? '-translate-x-4' : 'translate-x-4') : ''}`} /></span>
+              </button>
               <button onClick={() => adminToast(t('تم حفظ الإعدادات ✓', 'Settings saved ✓'))} className="mt-5 w-full h-10 rounded-xl bg-ink text-white text-[13px] font-bold">{t('حفظ التغييرات', 'Save changes')}</button>
             </div>
           </Card>
         </div>
+        </>)}
       </div>
+      <AdminDrawer />
     </div>
   );
 }

@@ -12,7 +12,8 @@ import {
   payStart, payCancel, payConfirm, openReject, closeReject, pickReason, confirmReject, resendRequest, setRating,
   sendRating, REJECT_REASONS, dealAmounts, findOffer, selectedOffer, notify,
   openComplaint, closeComplaint, pickComplaintReason, setComplaintText, submitComplaint, COMPLAINT_REASONS,
-  setPromoInput, applyPromo, removePromo,
+  setPromoInput, applyPromo, removePromo, setCustField, submitRegistration, regValid, openCancelReq, closeCancelReq,
+  cancelRequestFree, openCancelGo, closeCancelGo, custCancelBeforeGo, custCancelFrozen,
 } from '../lib/store';
 import {
   MAKES, MODELS, YEARS, PARTS, PART_GROUPS, QUESTIONS, searchParts, PART_TYPES, CONDITIONS, WORKSHOPS, PICKUP_CODE,
@@ -80,7 +81,7 @@ export default function CustomerApp() {
   const s = useStore();
   const { lang, rtl } = useL();
   const screen = s.cust.screen;
-  const Screen = { home: HomeScreen, wizard: Wizard, otp: OtpScreen, offers: OffersScreen, offer: OfferDetail, payment: Payment, reveal: Reveal, refund: Refund, cancelled: Cancelled, receipt: ReceiptScreen, mine: MyRequests }[screen] || HomeScreen;
+  const Screen = { home: HomeScreen, wizard: Wizard, otp: OtpScreen, offers: OffersScreen, offer: OfferDetail, payment: Payment, reveal: Reveal, refund: Refund, cancelled: Cancelled, receipt: ReceiptScreen, mine: MyRequests, register: Register }[screen] || HomeScreen;
   const darkStatus = screen === 'home';
   return (
     <div dir={rtl ? 'rtl' : 'ltr'} className="absolute inset-0 bg-cream text-ink text-[14px]">
@@ -95,7 +96,7 @@ export default function CustomerApp() {
   );
 }
 
-const screenFor = (status) => ({ confirmed: 'reveal', completed: 'receipt', refunded: 'refund', cancelled: 'cancelled' }[status] || 'offers');
+const screenFor = (status) => ({ confirmed: 'reveal', completed: 'receipt', refunded: 'refund', cancelled: 'cancelled', cancelled_free: 'home' }[status] || 'offers');
 
 // ------------------------------------------------------------------
 function TabBar({ active }) {
@@ -125,7 +126,8 @@ function StatusPill({ status }) {
     confirmed: [t('صفقة مؤكدة', 'Confirmed'), 'bg-maroon-50 text-maroon'],
     completed: [t('مكتملة', 'Completed'), 'bg-ok/10 text-ok'],
     refunded: [t('ملغاة · مستردة', 'Cancelled · refunded'), 'bg-black/5 text-black/60'],
-    cancelled: [t('ألغتها الورشة', 'Cancelled by workshop'), 'bg-black/5 text-black/60'],
+    cancelled: [t('ملغاة · مستردة', 'Cancelled · refunded'), 'bg-black/5 text-black/60'],
+    cancelled_free: [t('ملغى قبل الدفع', 'Cancelled before payment'), 'bg-black/5 text-black/60'],
   }[status] || ['', ''];
   return <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${m[1]}`}>{m[0]}</span>;
 }
@@ -213,7 +215,8 @@ function Wizard() {
   const { t } = useL();
   const c = s.cust;
   const titles = [t('السيارة', 'Your car'), t('القطعة', 'The part'), t('التفاصيل', 'Details'), t('الصور', 'Photos')];
-  const can = [c.make && c.model && c.year, c.part, true, c.photos > 0][c.wiz];
+  const carOk = c.make && c.year && (c.make === 'other' ? c.makeOther.trim() && c.modelOther.trim() : c.model && (c.model !== 'other' || c.modelOther.trim()));
+  const can = [carOk, c.part && (c.part !== 'other' || c.partOther.trim()), true, c.photos > 0][c.wiz];
   const Step = [CarStep, PartStep, DetailsStep, PhotosStep][c.wiz];
   return (
     <>
@@ -237,6 +240,11 @@ function Wizard() {
   );
 }
 
+const OLD_YEARS = Array.from({ length: 22 }, (_, i) => YEARS[YEARS.length - 1] - 1 - i);
+const TextIn = ({ value, onChange, placeholder, dir, type = 'text', invalid, inputMode }) => (
+  <input type={type} dir={dir} inputMode={inputMode} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder}
+    className={`w-full h-11 rounded-xl bg-white ring-1 outline-none px-3 text-[13.5px] ${invalid ? 'ring-red-300' : 'ring-black/10 focus:ring-2 focus:ring-maroon'}`} />
+);
 const SectionTitle = ({ children }) => <div className="px-5 mt-4 mb-2 text-[13px] font-bold text-black/60">{children}</div>;
 const Chip = ({ active, children, onClick, className = '' }) => (
   <motion.button whileTap={{ scale: 0.95 }} onClick={onClick}
@@ -263,22 +271,45 @@ function CarStep() {
             <span className="text-[11px] font-semibold">{L(m)}</span>
           </motion.button>
         ))}
+        <motion.button whileTap={{ scale: 0.95 }} onClick={() => pickMake('other')}
+          className={`rounded-2xl py-2.5 flex flex-col items-center gap-1.5 transition ${c.make === 'other' ? 'bg-maroon-50 ring-2 ring-maroon' : 'bg-white ring-1 ring-black/5 border border-dashed border-black/15'}`}>
+          <div className="w-9 h-9 rounded-full grid place-items-center bg-black/5 text-black/50"><Plus size={16} /></div>
+          <span className="text-[11px] font-semibold">{t('أخرى', 'Other')}</span>
+        </motion.button>
       </div>
+      {c.make === 'other' && (
+        <div className="px-4 mt-2">
+          <TextIn value={c.makeOther} onChange={(v) => setCustField({ makeOther: v })} placeholder={t('اكتب اسم الماركة', 'Type the make')} />
+          <div className="mt-1 text-[11px] text-black/45">{t('يصل طلبك للورش ذات التخصص «عام»', 'Your request goes to “General” workshops')}</div>
+        </div>
+      )}
       <AnimatePresence>
         {c.make && (
           <motion.div key="models" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}>
             <SectionTitle>{t('الموديل', 'Model')}</SectionTitle>
-            <div className="px-4 grid grid-cols-3 gap-2">
-              {models.map((m) => <Chip key={m.id} active={c.model === m.id} onClick={() => pickModel(m.id)}>{L(m)}</Chip>)}
-            </div>
+            {c.make !== 'other' && (
+              <div className="px-4 grid grid-cols-3 gap-2">
+                {models.map((m) => <Chip key={m.id} active={c.model === m.id} onClick={() => pickModel(m.id)}>{L(m)}</Chip>)}
+                <Chip active={c.model === 'other'} onClick={() => pickModel('other')}>{t('أخرى', 'Other')}</Chip>
+              </div>
+            )}
+            {(c.make === 'other' || c.model === 'other') && (
+              <div className="px-4 mt-2"><TextIn value={c.modelOther} onChange={(v) => setCustField({ modelOther: v })} placeholder={t('اكتب اسم الموديل', 'Type the model')} /></div>
+            )}
           </motion.div>
         )}
-        {c.model && (
+        {(c.model || c.make === 'other') && (
           <motion.div key="years" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}>
             <SectionTitle>{t('سنة الصنع', 'Year')}</SectionTitle>
             <div className="px-4 grid grid-cols-5 gap-2">
               {YEARS.map((y) => <Chip key={y} active={c.year === y} onClick={() => pickYear(y)} className="font-[Inter] px-0">{y}</Chip>)}
+              <Chip active={c.oldYears || (c.year && c.year < YEARS[YEARS.length - 1])} onClick={() => setCustField({ oldYears: !c.oldYears })} className="px-0 text-[11px] col-span-2">{t(`أقدم من ${YEARS[YEARS.length - 1]}`, `Before ${YEARS[YEARS.length - 1]}`)}</Chip>
             </div>
+            {(c.oldYears || (c.year && c.year < YEARS[YEARS.length - 1])) && (
+              <div className="px-4 mt-2 grid grid-cols-5 gap-2">
+                {OLD_YEARS.map((y) => <Chip key={y} active={c.year === y} onClick={() => pickYear(y)} className="font-[Inter] px-0">{y}</Chip>)}
+              </div>
+            )}
           </motion.div>
         )}
       </AnimatePresence>
@@ -334,6 +365,11 @@ function PartStep() {
           ))}
         </>
       )}
+      <button onClick={() => pickPart('other')} className={`mt-4 w-full p-3 rounded-2xl text-start flex items-center gap-3 transition ${c.part === 'other' ? 'bg-maroon-50 ring-2 ring-maroon' : 'bg-white ring-1 ring-black/5 border border-dashed border-black/15'}`}>
+        <div className="w-9 h-9 rounded-xl bg-black/5 grid place-items-center text-black/50"><Plus size={16} /></div>
+        <div className="flex-1"><div className="font-bold text-[13.5px]">{t('لم تجد القطعة؟ اختر «أخرى»', 'Can’t find it? Choose “Other”')}</div><div className="text-[11.5px] text-black/45">{t('اكتب اسم القطعة بنفسك', 'Type the part name yourself')}</div></div>
+      </button>
+      {c.part === 'other' && <div className="mt-2"><TextIn value={c.partOther} onChange={(v) => setCustField({ partOther: v })} placeholder={t('اكتب اسم القطعة', 'Type the part name')} /></div>}
       {sel && c.query && null}
     </div>
   );
@@ -343,13 +379,13 @@ function DetailsStep() {
   const s = useStore();
   const { L, t } = useL();
   const c = s.cust;
-  const part = PARTS.find((p) => p.id === c.part);
+  const part = c.part === 'other' ? { ar: c.partOther, en: c.partOther, art: 'gear' } : PARTS.find((p) => p.id === c.part);
   const qs = QUESTIONS[part?.group] || [];
   return (
     <div className="px-4">
       <div className="mt-1 bg-white rounded-2xl p-3 flex items-center gap-3 ring-1 ring-black/5">
         <div className="w-12 h-12 rounded-xl overflow-hidden"><PartArt kind={part?.art} className="w-full h-full" /></div>
-        <div><div className="font-bold">{L(part)}</div><div className="text-[12px] text-black/50">{t('أسئلة مخصّصة لهذه القطعة', 'Questions tailored to this part')}</div></div>
+        <div><div className="font-bold">{L(part)}</div><div className="text-[12px] text-black/50">{qs.length ? t('أسئلة مخصّصة لهذه القطعة', 'Questions tailored to this part') : t('قطعة عامة — بدون أسئلة إضافية', 'General part — no extra questions')}</div></div>
       </div>
       {qs.map((q) => (
         <div key={q.id}>
@@ -500,6 +536,7 @@ function OffersScreen() {
   const cheapest = s.offers.length ? Math.min(...s.offers.map((o) => o.price)) : null;
   const make = MAKES.find((m) => m.id === s.cust.make);
   return (
+    <>
     <Scroll className="pb-10">
       <Header title={t('عروض طلبك', 'Your offers')} sub={t(`${s.offers.length} عروض · تصل المزيد`, `${s.offers.length} offers · more coming`)} onBack={() => custGo('home')}
         right={<span className="flex items-center gap-1.5 text-[11px] font-bold text-ok bg-ok/10 px-2.5 py-1 rounded-full"><span className="w-1.5 h-1.5 rounded-full bg-ok animate-pulse" />{t('مباشر', 'Live')}</span>} />
@@ -517,10 +554,17 @@ function OffersScreen() {
         </AnimatePresence>
         <div className="flex items-center gap-3 bg-white/60 rounded-2xl p-3 ring-1 ring-black/5">
           <div className="relative w-10 h-10 radar text-maroon/60"><span /><span /><span /><div className="absolute inset-3 rounded-full bg-maroon" /></div>
-          <div className="text-[12px] text-black/55">{t(`تم إرسال طلبك لكل ورش ${make?.ar || ''} المتخصصة — العروض تصل تباعاً`, `Your request was sent to every ${make?.en || ''} specialist workshop — offers keep coming`)}</div>
+          <div className="text-[12px] text-black/55">{s.cust.make === 'other' ? t('تم إرسال طلبك لكل الورش ذات التخصص «عام» — العروض تصل تباعاً', 'Your request was sent to every “General” workshop — offers keep coming') : t(`تم إرسال طلبك لكل ورش ${make?.ar || ''} المتخصصة — العروض تصل تباعاً`, `Your request was sent to every ${make?.en || ''} specialist workshop — offers keep coming`)}</div>
         </div>
+        {s.request?.status === 'pending' && (
+          <button onClick={openCancelReq} className="w-full text-[12px] font-semibold text-black/45 underline underline-offset-4 py-2">{t('إلغاء الطلب', 'Cancel request')}</button>
+        )}
       </div>
     </Scroll>
+    <ConfirmSheet open={s.cust.cancelReqOpen} onClose={closeCancelReq} onConfirm={cancelRequestFree}
+      title={t(`إلغاء الطلب ${s.request?.id || ''}؟`, `Cancel request ${s.request?.id || ''}?`)}
+      warn={t('الإلغاء مجاني قبل دفع العربون. ستتوقف العروض على هذا الطلب، ويمكنك إنشاء طلب جديد في أي وقت.', 'Cancelling is free before you pay a deposit. Offers on this request stop, and you can create a new request any time.')} />
+    </>
   );
 }
 
@@ -779,12 +823,13 @@ function Reveal() {
   const w = WORKSHOPS[o.ws] || WORKSHOPS.noor;
   const { deposit, rest } = dealAmounts(s, o);
   const shown = s.cust.revealed;
-  const locked = s.ws.locked;
+  const locked = custCancelFrozen(s);
   const toast = (ar, en) => notify('customer', { title: { ar: 'CARVO', en: 'CARVO' }, body: { ar, en }, silent: true, duration: 2200 });
   const sharePickup = () => {
+    // 3.8: exactly these fields, no photos
     const msg = t(
-      `بيانات استلام قطعة من CARVO\nالطلب: ${s.request?.id}\nالقطعة: ${L(s.request?.part)} · ${L(s.request?.car)}\nالورشة: ${L(w)}\nالعنوان: ${L(w.addr)}\nساعات العمل: ${L(w.hours)}\nالمبلغ الباقي نقداً: ${fmt2(rest)} ريال\nكود الاستلام: ${PICKUP_CODE}\n(لا تعطِ الكود إلا بعد معاينة القطعة ودفع الباقي)`,
-      `CARVO pickup details\nRequest: ${s.request?.id}\nPart: ${L(s.request?.part)} · ${L(s.request?.car)}\nWorkshop: ${L(w)}\nAddress: ${L(w.addr)}\nHours: ${L(w.hours)}\nCash balance: QAR ${fmt2(rest)}\nPickup code: ${PICKUP_CODE}\n(Only share the code after inspecting the part and paying the balance)`,
+      `القطعة: ${L(s.request?.part)} — ${L(PART_TYPES[o.type])} · ${L(CONDITIONS[o.condition])}\nرقم الطلب: ${s.request?.id}\nالورشة: ${L(w)} — ${w.phone}\nالموقع: ${w.mapsUrl}\nساعات الدوام: ${L(w.hours)}\nالباقي نقداً: ${fmt2(rest)} ريال\nكود الاستلام: ${PICKUP_CODE}\nتنبيه: لا تعطِ الكود إلا بعد معاينة القطعة ودفع الباقي`,
+      `Part: ${L(s.request?.part)} — ${L(PART_TYPES[o.type])} · ${L(CONDITIONS[o.condition])}\nRequest: ${s.request?.id}\nWorkshop: ${L(w)} — ${w.phone}\nLocation: ${w.mapsUrl}\nHours: ${L(w.hours)}\nCash balance: QAR ${fmt2(rest)}\nPickup code: ${PICKUP_CODE}\nNote: only give the code after inspecting the part and paying the balance`,
     );
     window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
   };
@@ -846,8 +891,7 @@ function Reveal() {
 
           {s.ws.deal?.pickupReported && s.request?.status === 'confirmed' && (
             <div className="rounded-2xl bg-[#E8F1FB] text-[#1D4F80] ring-1 ring-[#BFD6EE] px-3 py-2.5 text-[12px] leading-relaxed">
-              <div className="flex gap-2 font-semibold"><Info size={15} className="shrink-0 mt-0.5" />{t('أبلغت الورشة أنك استلمت القطعة. إذا لم تستلمها، قدّم شكوى الآن.', "The workshop reports you picked up the part. If you didn't, file a complaint now.")}</div>
-              <button onClick={openComplaint} className="mt-2 h-8 px-3 rounded-lg bg-[#1D4F80] text-white text-[11.5px] font-bold">{t('لم أستلمها — قدّم شكوى', "I didn't — file a complaint")}</button>
+              <div className="flex gap-2 font-semibold"><Info size={15} className="shrink-0 mt-0.5" />{t('أبلغت الورشة أنك استلمت القطعة، وستتواصل معك الإدارة للتأكد', 'The workshop reports you picked up the part — CARVO will contact you to confirm')}</div>
             </div>
           )}
 
@@ -869,33 +913,54 @@ function Reveal() {
             <button disabled={locked} onClick={openReject} className={`w-full h-12 rounded-2xl text-[13px] font-bold flex items-center justify-center gap-2 transition ${locked ? 'bg-black/5 text-black/30' : 'bg-white ring-1 ring-red-200 text-red-600'}`}>
               {locked ? <Lock size={15} /> : <ThumbsUp size={15} className="rotate-180" />}{t('عاينت القطعة ولم تعجبني', "I inspected it and don't want it")}
             </button>
-            <button disabled={locked} onClick={openReject} className={`w-full text-[12px] font-semibold flex items-center justify-center gap-1.5 py-1 ${locked ? 'text-black/30' : 'text-black/45 underline underline-offset-4'}`}>
-              {locked && <Lock size={12} />}{t('إلغاء الطلب', 'Cancel request')}
+            <button disabled={locked} onClick={openCancelGo} className={`w-full text-[12px] font-semibold flex items-center justify-center gap-1.5 py-1 ${locked ? 'text-black/30' : 'text-black/45 underline underline-offset-4'}`}>
+              {locked && <Lock size={12} />}{t('إلغاء قبل الذهاب', 'Cancel before going')}
             </button>
-            {locked && <div className="text-[11.5px] text-center text-black/50 bg-black/5 rounded-xl p-2">{t('الإلغاء مجمّد لمدة ساعة بعد 5 محاولات كود خاطئة من الورشة', 'Cancellation frozen for 1 hour after 5 wrong code attempts')}</div>}
+            {locked && <div className="text-[11.5px] text-center text-black/50 bg-black/5 rounded-xl p-2">{s.ws.deal?.pickupReported ? t('الإلغاء مجمّد لأن الورشة أبلغت أنك استلمت القطعة', 'Cancellation is frozen because the workshop reported a pickup') : t('الإلغاء مجمّد لمدة ساعة بعد 5 محاولات كود خاطئة من الورشة', 'Cancellation frozen for 1 hour after 5 wrong code attempts')}</div>}
           </div>
           <ComplaintButton />
         </div>
       </Scroll>
       <RejectSheet />
+      <ConfirmSheet open={s.cust.cancelGoOpen} onClose={closeCancelGo} onConfirm={custCancelBeforeGo}
+        title={t(`إلغاء الحجز ${s.request?.id || ''} قبل الذهاب؟`, `Cancel ${s.request?.id || ''} before going?`)}
+        warn={t('سيُرد لك العربون كاملاً، وقد يستغرق وصوله أياماً حسب البنك', 'Your deposit will be fully refunded; it may take a few days to arrive depending on your bank')} />
       <ComplaintSheet />
     </>
+  );
+}
+
+// Q-19: warning with the outcome, plus «تراجع» and «تأكيد الإلغاء»
+function ConfirmSheet({ open, onClose, onConfirm, title, warn, disabled, children }) {
+  const { t } = useL();
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div className="absolute inset-0 z-40" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+          <div className="absolute inset-0 bg-black/40" onClick={onClose} />
+          <motion.div initial={{ y: 420 }} animate={{ y: 0 }} exit={{ y: 420 }} transition={{ type: 'spring', stiffness: 300, damping: 32 }} className="absolute bottom-0 inset-x-0 bg-cream rounded-t-[32px] p-4 pb-9 max-h-[90%] overflow-y-auto no-scrollbar">
+            <div className="w-10 h-1 rounded-full bg-black/15 mx-auto mb-3" />
+            <div className="text-[17px] font-bold">{title}</div>
+            <div className="mt-3 flex gap-2 text-[12.5px] leading-relaxed bg-warn/10 text-[#7A4E08] rounded-xl px-3 py-2.5"><AlertTriangle size={15} className="shrink-0 mt-0.5" />{warn}</div>
+            {children}
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <Btn kind="ghost" onClick={onClose}>{t('تراجع', 'Go back')}</Btn>
+              <button disabled={disabled} onClick={onConfirm} className="h-[50px] rounded-2xl font-bold text-[15px] bg-red-600 text-white disabled:opacity-40">{t('تأكيد الإلغاء', 'Confirm cancellation')}</button>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }
 
 function RejectSheet() {
   const s = useStore();
   const { t, L } = useL();
-  const open = s.cust.rejectOpen;
   return (
-    <AnimatePresence>
-      {open && (
-        <motion.div className="absolute inset-0 z-40" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-          <div className="absolute inset-0 bg-black/40" onClick={closeReject} />
-          <motion.div initial={{ y: 400 }} animate={{ y: 0 }} exit={{ y: 400 }} transition={{ type: 'spring', stiffness: 300, damping: 32 }} className="absolute bottom-0 inset-x-0 bg-cream rounded-t-[32px] p-4 pb-9">
-            <div className="w-10 h-1 rounded-full bg-black/15 mx-auto mb-3" />
-            <div className="text-[17px] font-bold">{t('ما سبب عدم الإتمام؟', 'Why are you not proceeding?')}</div>
-            <div className="text-[12.5px] text-black/50 mt-0.5">{t('سيُرد لك العربون كاملاً', 'Your deposit will be fully refunded')}</div>
+    <ConfirmSheet open={s.cust.rejectOpen} onClose={closeReject} onConfirm={confirmReject} disabled={!s.cust.rejectReason}
+      title={t('عاينت القطعة ولم تعجبك؟ ما السبب؟', 'Inspected and not happy? Why?')}
+      warn={t('سيُرد لك العربون كاملاً، وقد يستغرق وصوله أياماً حسب البنك', 'Your deposit will be fully refunded; it may take a few days to arrive depending on your bank')}>
             <div className="mt-3 space-y-2">
               {REJECT_REASONS.map((r) => (
                 <button key={r.id} onClick={() => pickReason(r.id)} className={`w-full p-3.5 rounded-2xl text-start flex items-center gap-3 transition ${s.cust.rejectReason === r.id ? 'bg-maroon-50 ring-2 ring-maroon' : 'bg-white ring-1 ring-black/10'}`}>
@@ -904,11 +969,7 @@ function RejectSheet() {
                 </button>
               ))}
             </div>
-            <Btn className="w-full mt-4" disabled={!s.cust.rejectReason} onClick={confirmReject}>{t('تأكيد واسترداد العربون', 'Confirm & refund deposit')}</Btn>
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+    </ConfirmSheet>
   );
 }
 
@@ -990,16 +1051,16 @@ function Cancelled() {
   const noshow = r?.cancelBy === 'noshow';
   return (
     <div className="absolute inset-0 flex flex-col">
-      <Header title={noshow ? t('أُلغي الحجز', 'Reservation cancelled') : t('ألغت الورشة الصفقة', 'Workshop cancelled the deal')} sub={r?.id} onBack={() => custGo('home')} />
+      <Header title={noshow || r?.cancelBy === 'admin' ? t('أُلغي الحجز', 'Reservation cancelled') : t('ألغت الورشة الصفقة', 'Workshop cancelled the deal')} sub={r?.id} onBack={() => custGo('home')} />
       <div className="flex-1 px-6 flex flex-col items-center text-center pt-4 overflow-y-auto no-scrollbar">
         <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring' }} className="w-20 h-20 rounded-full bg-black/5 text-black/60 grid place-items-center"><Ban size={36} /></motion.div>
-        <div className="mt-4 text-[19px] font-bold leading-snug">{noshow ? t(`ألغت الورشة الحجز لعدم الحضور خلال ${s.timersCfg.showUpHours} ساعة`, `The workshop cancelled — you didn't come within ${s.timersCfg.showUpHours}h`) : t('نعتذر، ألغت الورشة الصفقة', 'Sorry, the workshop cancelled the deal')}</div>
+        <div className="mt-4 text-[19px] font-bold leading-snug">{noshow ? t(`ألغت الورشة الحجز لعدم الحضور خلال ${s.timersCfg.showUpHours} ساعة`, `The workshop cancelled — you didn't come within ${s.timersCfg.showUpHours}h`) : r?.cancelBy === 'admin' ? t('قررت إدارة CARVO إلغاء الصفقة', 'CARVO admin cancelled the deal') : t('نعتذر، ألغت الورشة الصفقة', 'Sorry, the workshop cancelled the deal')}</div>
         {!noshow && <div className="mt-1 text-[13px] text-black/55">{t('السبب:', 'Reason:')} <b className="text-ink">{L(r?.cancelReason)}</b></div>}
-        {!noshow && (
+        {(
           <div className="mt-4 w-full bg-ok/5 ring-1 ring-ok/20 rounded-2xl p-3">
             <div className="text-[12.5px] text-ok font-bold">{t('يُرد لك العربون كاملاً', 'Your deposit is fully refunded')}</div>
             <div className="mt-1 text-[26px] text-ok"><QAR v={fmt2(deposit)} big /></div>
-            <div className="text-[11.5px] text-black/50">{t('إلى بطاقتك المنتهية بـ 4242', 'To your card ending 4242')}</div>
+            <div className="text-[11.5px] text-black/50">{t('إلى بطاقتك المنتهية بـ 4242 — قد يستغرق وصوله أياماً حسب البنك', 'To your card ending 4242 — may take a few days depending on your bank')}</div>
           </div>
         )}
         <div className="mt-4 w-full"><ComplaintButton /></div>
@@ -1057,6 +1118,7 @@ function ReceiptScreen() {
           <Row a={t('النوع', 'Type')} b={L(PART_TYPES[o.type])} />
           <Row a={t('الحالة', 'Condition')} b={`${refurb ? t('قطعة مجدّدة', 'Refurbished part') : t('قطعة مستعملة', 'Used part')} · ${L(CONDITIONS[o.condition])}`} />
           <Row a={t('الكمية', 'Quantity')} b={<span className="font-[Inter]">1</span>} />
+          <Row a={t('الاستلام بالكود', 'Picked up with code')} b={<span className="font-[Inter]" dir="ltr">{new Date(s.request?.completedAt || Date.now()).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>} />
           {o.partNo && <Row a={t('رقم القطعة', 'Part number')} b={<span className="font-[Inter]" dir="ltr">{o.partNo}</span>} />}
         </Sec>
         <Sec title={t('المبالغ', 'Amounts')}>
@@ -1127,6 +1189,58 @@ function MyRequests() {
         </div>
       </Scroll>
       <TabBar active="mine" />
+    </>
+  );
+}
+
+// ------------------------------------------------------------------
+// 3.1 / 2.4: first-time customer registration, after the OTP and before the request is sent
+// ------------------------------------------------------------------
+function Register() {
+  const s = useStore();
+  const { t } = useL();
+  const c = s.cust;
+  const bad = c.regTried;
+  const emailBad = !!c.regEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.regEmail);
+  const Check2 = ({ on, onClick, children, required, invalid }) => (
+    <button onClick={onClick} className={`w-full flex items-start gap-2.5 text-start p-2.5 rounded-xl transition ${invalid ? 'bg-red-50 ring-1 ring-red-200' : ''}`}>
+      <span className={`mt-0.5 w-5 h-5 rounded-md shrink-0 grid place-items-center ring-2 ${on ? 'bg-maroon ring-maroon text-white' : 'ring-black/20 bg-white'}`}>{on && <Check size={13} strokeWidth={3} />}</span>
+      <span className="text-[12.5px] leading-relaxed">{children}{required && <span className="text-red-600"> *</span>}</span>
+    </button>
+  );
+  return (
+    <>
+      <Scroll className="pb-32">
+        <Header title={t('أكمل تسجيلك', 'Complete your sign-up')} sub={t('مرة واحدة فقط — طلبك محفوظ', 'Only once — your request is saved')} />
+        <div className="px-4 space-y-3">
+          <div className="bg-ok/5 ring-1 ring-ok/20 rounded-2xl px-3 py-2.5 text-[12px] text-ok font-semibold flex items-center gap-2"><BadgeCheck size={15} />{t('تم التحقق من رقمك', 'Number verified')} <span dir="ltr" className="font-[Inter]">{CUSTOMER.phone}</span></div>
+          <div>
+            <div className="mb-1.5 text-[13px] font-bold">{t('الاسم', 'Name')}<span className="text-red-600"> *</span></div>
+            <TextIn value={c.regName} onChange={(v) => setCustField({ regName: v.slice(0, 40) })} placeholder={t('اسمك كما تحب أن تناديك الورشة', 'Your name')} invalid={bad && c.regName.trim().length < 2} />
+          </div>
+          <div>
+            <div className="mb-1.5 text-[13px] font-bold">{t('البريد الإلكتروني', 'Email')} <span className="text-black/40 font-semibold text-[12px]">({t('اختياري', 'optional')})</span></div>
+            <TextIn type="email" dir="ltr" value={c.regEmail} onChange={(v) => setCustField({ regEmail: v.trim() })} placeholder="name@example.com" invalid={emailBad} />
+            {emailBad && <div className="mt-1 text-[11.5px] text-red-600 font-semibold">{t('صيغة البريد غير صحيحة', 'Invalid email format')}</div>}
+          </div>
+          <div>
+            <div className="mb-1.5 text-[13px] font-bold">{t('لغتك', 'Your language')}<span className="text-red-600"> *</span></div>
+            <div className={`grid grid-cols-2 gap-2 rounded-2xl ${bad && !c.regLang ? 'ring-1 ring-red-300 p-1' : ''}`}>
+              {[['ar', 'العربية'], ['en', 'English']].map(([k, l]) => <Chip key={k} active={c.regLang === k} onClick={() => setCustField({ regLang: k })}>{l}</Chip>)}
+            </div>
+            <div className="mt-1 text-[11px] text-black/45">{t('تصلك الإشعارات والرسائل بهذه اللغة', 'Notifications and messages are sent in this language')}</div>
+          </div>
+          <div className="bg-white rounded-2xl ring-1 ring-black/5 p-2">
+            <div className="flex gap-2 text-[12px] leading-relaxed text-black/65 p-2"><ShieldCheck size={16} className="shrink-0 mt-0.5 text-maroon" />{t('إشعار الخصوصية: نستخدم رقمك واسمك لإتمام طلباتك فقط. رقمك لا يظهر لأي ورشة قبل دفع العربون، ويختفي من لوحتها بعد انتهاء الصفقة.', 'Privacy notice: we use your name and number only to fulfil your requests. Your number is hidden from workshops until you pay a deposit, and removed from their screen once the deal ends.')}</div>
+            <Check2 on={c.consentTerms} onClick={() => setCustField({ consentTerms: !c.consentTerms })} required invalid={bad && !c.consentTerms}>{t(<>أوافق على <u>الشروط والأحكام</u> و<u>سياسة الخصوصية</u></>, <>I accept the <u>terms</u> and <u>privacy policy</u></>)}</Check2>
+            <Check2 on={c.consentWa} onClick={() => setCustField({ consentWa: !c.consentWa })}>{t('أوافق على استلام رسائل الطلب عبر الواتساب', 'I agree to receive request messages on WhatsApp')}</Check2>
+          </div>
+          {bad && !regValid(c) && <div className="text-[12px] text-red-600 font-semibold flex items-center gap-1.5"><AlertTriangle size={14} />{t('أكمل الحقول المطلوبة', 'Please complete the required fields')}</div>}
+        </div>
+      </Scroll>
+      <Footer>
+        <Btn className="w-full" onClick={submitRegistration}><Zap size={18} />{t('تسجيل وإرسال الطلب للورش', 'Sign up & send to workshops')}</Btn>
+      </Footer>
     </>
   );
 }
