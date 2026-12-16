@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import {
   DEFAULT_TIERS, COMPETITOR_OFFERS, MY_OFFER_META, PICKUP_CODE, OTP_CODE, CUSTOMER,
-  PARTS, MAKES, MODELS, commission, fmt2, maskContacts,
+  PARTS, MAKES, MODELS, commission, fmt2, maskContacts, PROMO_CODES, promoDiscount,
 } from './data';
 
 // ------------------------------------------------------------------
@@ -24,6 +24,7 @@ export const initialState = (keep = {}) => ({
     rejectOpen: false, rejectReason: null,
     rating: 0, ratingSent: false,
     complaintOpen: false, complaintReason: null, complaintText: '', complaintFlag: false,
+    promoInput: '', promo: null, promoError: false,
   },
   request: null,
   offers: [],
@@ -114,9 +115,11 @@ export function adminToast(msg) {
 export const findOffer = (s, id) => s.offers.find((o) => o.id === id);
 export const selectedOffer = (s) => findOffer(s, s.cust.selectedId);
 export const dealAmounts = (s, offer = selectedOffer(s)) => {
-  if (!offer) return { price: 0, deposit: 0, rest: 0 };
-  const deposit = commission(offer.price, s.tiers);
-  return { price: offer.price, deposit, rest: Math.round((offer.price - deposit) * 100) / 100 };
+  if (!offer) return { price: 0, commission: 0, discount: 0, deposit: 0, rest: 0 };
+  const com = commission(offer.price, s.tiers);
+  const discount = promoDiscount(s.cust.promo, com);
+  // deposit = what the customer pays CARVO now; rest = cash to the workshop (unaffected by discounts)
+  return { price: offer.price, commission: com, discount, deposit: Math.round((com - discount) * 100) / 100, rest: Math.round((offer.price - com) * 100) / 100 };
 };
 export function requestLabel(s, lang) {
   const c = s.cust;
@@ -192,7 +195,7 @@ export function sendRequest() {
     ...st,
     request: { id, round, status: 'pending', createdAt: Date.now(), car: { ar: label.car, en: labelEn.car }, part: { ar: label.part, en: labelEn.part }, answers: st.cust.answers, photos: Math.max(st.cust.photos, 1) },
     offers: [],
-    cust: { ...st.cust, screen: 'offers', sort: 'newest', detailId: null, selectedId: null, pay: 'idle', revealed: false, rejectOpen: false, rejectReason: null, rating: 0, ratingSent: false },
+    cust: { ...st.cust, screen: 'offers', sort: 'newest', detailId: null, selectedId: null, pay: 'idle', revealed: false, rejectOpen: false, rejectReason: null, rating: 0, ratingSent: false, promoInput: '', promo: null, promoError: false },
     ws: { ...st.ws, seen: false, deal: null, pin: '', attempts: 0, locked: false, successOpen: false, newRating: false, openReq: null, sheet: null, cancelReason: null, skewH: 0, form: { ...st.ws.form, price: '', notes: '', notesFlag: false, partNo: '' } },
   }));
   set({ step: 1 });
@@ -221,6 +224,14 @@ export const setSort = (sort) => setCust({ sort });
 export function openOffer(id) { setCust({ screen: 'offer', detailId: id, gallery: 0 }); bumpStep(3); }
 export const setGallery = (gallery) => setCust({ gallery });
 export function chooseOffer(id) { setCust({ selectedId: id, screen: 'payment', pay: 'idle' }); bumpStep(4); }
+export const setPromoInput = (v) => setCust({ promoInput: v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16), promoError: false });
+export function applyPromo() {
+  const code = get().cust.promoInput.trim();
+  if (!code) return;
+  if (PROMO_CODES[code]) setCust({ promo: code, promoError: false });
+  else setCust({ promo: null, promoError: true });
+}
+export const removePromo = () => setCust({ promo: null, promoInput: '', promoError: false });
 export const payStart = () => setCust({ pay: 'sheet' });
 export const payCancel = () => setCust({ pay: 'idle' });
 export function payConfirm() {

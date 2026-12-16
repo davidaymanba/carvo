@@ -133,6 +133,20 @@ export const MY_OFFER_META = { id: 'O-1265', rating: 4.8, reviews: 173, ws: 'noo
 // Demo placeholders — replace with CARVO's real commercial registration.
 export const CARVO_INFO = { cr: '000000', ar: 'منصة CARVO', en: 'CARVO platform' };
 
+// Demo discount codes — applied to the deposit (CARVO commission) only;
+// the cash balance the workshop collects never changes.
+export const PROMO_CODES = {
+  CARVO10: { type: 'pct', value: 10, ar: 'خصم 10% على العربون', en: '10% off the deposit' },
+  WELCOME10: { type: 'fixed', value: 10, ar: 'خصم 10 ريال على العربون', en: 'QAR 10 off the deposit' },
+};
+export const MIN_DEPOSIT = 1; // a discount never takes the deposit below this
+export function promoDiscount(code, deposit) {
+  const p = PROMO_CODES[code];
+  if (!p || deposit <= 0) return 0;
+  const raw = p.type === 'pct' ? (deposit * p.value) / 100 : p.value;
+  return Math.round(Math.min(raw, Math.max(0, deposit - MIN_DEPOSIT)) * 100) / 100;
+}
+
 export const PICKUP_CODE = '4827';
 export const OTP_CODE = '7391';
 export const CUSTOMER = { ar: 'محمد', en: 'Mohammed', phone: '+974 5512 3456' };

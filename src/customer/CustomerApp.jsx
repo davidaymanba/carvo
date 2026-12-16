@@ -4,7 +4,7 @@ import {
   ChevronLeft, ChevronRight, Bell, Search, Sparkles, Camera, Plus, X, Check, ShieldCheck, Lock, Timer, Star, Clock,
   MapPin, Phone as PhoneIcon, MessageCircle, Navigation, Share2, Home, ListOrdered, User, Car, Wrench, BadgeCheck,
   ArrowUpDown, Images, Info, RotateCcw, Receipt, ThumbsUp, CreditCard, ScanFace, AlertTriangle, FileText, Zap, EyeOff,
-  MessageSquareWarning, Ban,
+  MessageSquareWarning, Ban, TicketPercent,
 } from 'lucide-react';
 import {
   useStore, custGo, custTab, startWizard, pickMake, pickModel, pickYear, setQuery, pickPart, answer, setCustNotes,
@@ -12,10 +12,11 @@ import {
   payStart, payCancel, payConfirm, openReject, closeReject, pickReason, confirmReject, resendRequest, setRating,
   sendRating, REJECT_REASONS, dealAmounts, findOffer, selectedOffer, notify,
   openComplaint, closeComplaint, pickComplaintReason, setComplaintText, submitComplaint, COMPLAINT_REASONS,
+  setPromoInput, applyPromo, removePromo,
 } from '../lib/store';
 import {
   MAKES, MODELS, YEARS, PARTS, PART_GROUPS, QUESTIONS, searchParts, PART_TYPES, CONDITIONS, WORKSHOPS, PICKUP_CODE,
-  OTP_CODE, CUSTOMER, CARVO_INFO, commission, fmt, fmt2, tx,
+  OTP_CODE, CUSTOMER, CARVO_INFO, PROMO_CODES, commission, fmt, fmt2, tx,
 } from '../lib/data';
 import { StatusBar, PhoneToast, PartArt, Watermark, Confetti, Stars, useNow, hms, Logo, LogoMark } from '../ui/kit';
 
@@ -640,7 +641,9 @@ function Payment() {
   const { t, L } = useL();
   const o = selectedOffer(s);
   if (!o) return null;
-  const { price, deposit, rest } = dealAmounts(s, o);
+  const { price, commission: com, discount, deposit, rest } = dealAmounts(s, o);
+  const c = s.cust;
+  const promo = c.promo && PROMO_CODES[c.promo];
   return (
     <>
       <Scroll className="pb-36">
@@ -653,9 +656,37 @@ function Payment() {
             </div>
             <div className="mt-4 space-y-2.5 text-[13px]">
               <div className="flex justify-between"><span className="text-black/55">{t('سعر القطعة', 'Part price')}</span><QAR v={fmt2(price)} /></div>
-              <div className="flex justify-between text-maroon font-semibold"><span>{t('عربون الحجز (الآن)', 'Deposit (now)')}</span><QAR v={fmt2(deposit)} /></div>
+              {discount > 0 ? (
+                <>
+                  <div className="flex justify-between"><span className="text-black/55">{t('عربون الحجز', 'Deposit')}</span><span className="line-through text-black/40"><QAR v={fmt2(com)} /></span></div>
+                  <div className="flex justify-between text-ok font-semibold"><span>{t('خصم', 'Discount')} (<span className="font-[Inter]">{c.promo}</span>)</span><span dir="ltr">− <QAR v={fmt2(discount)} /></span></div>
+                  <div className="flex justify-between text-maroon font-semibold"><span>{t('العربون بعد الخصم (الآن)', 'Deposit after discount (now)')}</span><QAR v={fmt2(deposit)} /></div>
+                </>
+              ) : (
+                <div className="flex justify-between text-maroon font-semibold"><span>{t('عربون الحجز (الآن)', 'Deposit (now)')}</span><QAR v={fmt2(deposit)} /></div>
+              )}
               <div className="flex justify-between"><span className="text-black/55">{t('الباقي نقداً للورشة', 'Balance — cash at workshop')}</span><QAR v={fmt2(rest)} /></div>
             </div>
+          </div>
+          <div className="bg-white rounded-2xl p-3 ring-1 ring-black/5">
+            <div className="flex items-center gap-2 text-[13px] font-bold"><TicketPercent size={16} className="text-maroon" />{t('كود الخصم', 'Discount code')}</div>
+            {promo ? (
+              <div className="mt-2 flex items-center gap-2 bg-ok/5 ring-1 ring-ok/25 rounded-xl px-3 h-11">
+                <Check size={16} className="text-ok shrink-0" />
+                <div className="flex-1 min-w-0 text-[12.5px]"><span className="font-[Inter] font-bold">{c.promo}</span> · <span className="text-ok font-semibold">{L(promo)}</span></div>
+                <button onClick={removePromo} className="text-[12px] font-bold text-black/45 underline underline-offset-4">{t('إزالة', 'Remove')}</button>
+              </div>
+            ) : (
+              <>
+                <div className="mt-2 flex gap-2">
+                  <input value={c.promoInput} onChange={(e) => setPromoInput(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && applyPromo()} dir="ltr" placeholder={t('أدخل الكود', 'Enter code')}
+                    className={`flex-1 min-w-0 h-11 rounded-xl bg-[#F6F4F1] ring-1 outline-none px-3 text-[14px] font-[Inter] font-semibold tracking-wider ${c.promoError ? 'ring-red-300' : 'ring-black/10 focus:ring-2 focus:ring-maroon'}`} />
+                  <button onClick={applyPromo} disabled={!c.promoInput} className="h-11 px-4 rounded-xl bg-ink text-white text-[13px] font-bold disabled:opacity-40">{t('تطبيق', 'Apply')}</button>
+                </div>
+                {c.promoError && <div className="mt-1.5 flex items-center gap-1.5 text-[12px] text-red-600 font-semibold"><AlertTriangle size={14} />{t('الكود غير صحيح أو منتهي', 'Invalid or expired code')}</div>}
+                <div className="mt-1.5 text-[11px] text-black/40">{t('الخصم على العربون فقط — الباقي نقداً للورشة لا يتغير', 'Applies to the deposit only — the cash balance stays the same')}</div>
+              </>
+            )}
           </div>
           <div className="relative rounded-3xl p-4 bg-gradient-to-br from-maroon-50 to-white ring-1 ring-maroon/15 overflow-hidden">
             <div className="flex items-center gap-2 text-maroon font-bold text-[13px]"><ShieldCheck size={18} />{t('كيف يعمل العربون؟', 'How the deposit works')}</div>
@@ -988,7 +1019,7 @@ function ReceiptScreen() {
   const o = selectedOffer(s);
   if (!o) return null;
   const w = WORKSHOPS[o.ws] || WORKSHOPS.noor;
-  const { price, deposit, rest } = dealAmounts(s, o);
+  const { price, discount, deposit, rest } = dealAmounts(s, o);
   const refurb = o.type === 'refurb';
   const Row = ({ a, b }) => <div className="flex justify-between gap-3"><span className="text-black/50 shrink-0">{a}</span><span className="font-semibold text-end">{b}</span></div>;
   const Sec = ({ title, children }) => (
@@ -1030,6 +1061,7 @@ function ReceiptScreen() {
         </Sec>
         <Sec title={t('المبالغ', 'Amounts')}>
           <Row a={t('سعر القطعة', 'Price')} b={<QAR v={fmt2(price)} />} />
+          {discount > 0 && <Row a={<>{t('خصم على العربون', 'Deposit discount')} (<span className="font-[Inter]">{s.cust.promo}</span>)</>} b={<span dir="ltr">− <QAR v={fmt2(discount)} /></span>} />}
           <Row a={t('عربون (Apple Pay)', 'Deposit (Apple Pay)')} b={<QAR v={fmt2(deposit)} />} />
           <Row a={t('نقداً للورشة', 'Cash to workshop')} b={<QAR v={fmt2(rest)} />} />
         </Sec>
